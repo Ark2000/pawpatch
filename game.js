@@ -5,6 +5,7 @@ import ratings from './difficulty.json'
 import {complete,blooming,groups} from './completion.js'
 import {marks,ink,analyze} from './marks.js'
 import {sound} from './sound.js'
+import {tween} from './clock.js'
 import {makeFx} from './fx.js'
 import {makeThread} from './thread.js'
 import {makeGarden} from './garden.js'
@@ -12,8 +13,8 @@ import {nameOf,say,sayGroup} from './words.js'
 import puzzles from './levels.json'
 import {makeBoard,reduce,colors} from './render.js'
 const $=q=>document.querySelector(q),root=$('#board'),board=makeBoard(root)
-const fx=makeFx($('#fx')),thread=makeThread($('#thread')),garden=makeGarden($('#garden'),$('#air'))
 const section=$('section'),modal=$('dialog'),key='pawpatch.v1'
+const fx=makeFx($('#fx'),[$('header'),section]),thread=makeThread($('#thread')),garden=makeGarden($('#garden'))
 let save={}
 try{save=JSON.parse(localStorage.getItem(key))||{}}catch{}
 if(typeof save!=='object')save={}
@@ -26,6 +27,14 @@ function persist(){
   try{localStorage.setItem(key,JSON.stringify(save))}catch{}
 }
 const t=(zh,en)=>save.zh?zh:en
+// A little bump for something that just changed.
+function bump(el,by,ms=320,lean=0){
+  if(reduce)return
+  tween(ms,p=>{
+    const wave=Math.sin(Math.PI*p**.8)
+    el.style.transform=p<1?'scale('+(1+by*wave).toFixed(3)+') rotate('+(lean*wave).toFixed(2)+'deg)':''
+  })
+}
 const buzz=pattern=>{if(!save.muted)navigator.vibrate?.(pattern)}
 
 let music
@@ -147,6 +156,7 @@ function enter(i,replay=false,first=false){
   labels()
   garden.set(n,Object.keys(game.completed).length,index)
   paint(undefined,true)
+  fx.gust(1.4)
   if(!first)audio.unfold()
   if(won)celebrated()
   else if(reds()>=2)failRound()
@@ -183,7 +193,7 @@ function message(text,urgent=false){
   const note=$('#note'),next=text||(reds()
     ? t('再遇到一个红叉，这块拼布就要重新铺','One more red × and this quilt starts over')
     : t('单击或滑动打叉 · 双击或长按找猫','Tap or drag to cross out · Double-tap or hold for a cat'))
-  if(note.textContent!==next&&!reduce)note.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:260,easing:'ease-out'})
+  if(note.textContent!==next&&!reduce)tween(240,p=>{note.style.opacity=p;note.style.transform=p<1?'translateY('+(5*(1-p)**2).toFixed(1)+'px)':''})
   note.textContent=next
   if(text)notice=setTimeout(()=>message(),3000)
 }
@@ -227,7 +237,7 @@ function tally(gentle){
     const [x,y]=thread.tip()
     fx.sparks(x,y,4,26)
   }
-  if(game.peak>old)meter.firstElementChild.animate([{transform:'scale(1)'},{transform:'scale(1.28)'},{transform:'scale(1)'}],{duration:320,easing:'ease-out'})
+  if(game.peak>old)bump(meter.firstElementChild,.28)
   if(!won&&purrs>Math.floor(old/strokes))contented(purrs)
 }
 function contented(purrs){
@@ -235,7 +245,7 @@ function contented(purrs){
   audio.flow(.32)
   later(320,()=>{
     fx.hearts(box.left+box.width/2,box.top,5,46)
-    fx.shower(14,1.4)
+    fx.shower(9,.8);fx.gust(2.2)
     cats.filter(i=>a[i]===2).forEach((i,k)=>board.hop(i,k*70,.2,1700))
     purr('all',true);later(1500,()=>purr('all',false))
     if(!lesson)message(say('purr',t)+' ×'+purrs)
@@ -253,6 +263,7 @@ function celebrate(done,start=110){
   done.forEach(({name,cat,cells},k)=>{
     const at=start+k*260,[x,y]=spot(cat)
     audio.cue(name,pan(cat),at/1000)
+    later(at,()=>fx.gust(1.2))
     for(const j of cells){
       const when=at+reach(cat,j)*62
       if(open.has(j))later(when,()=>board.twirl(j))
@@ -283,7 +294,7 @@ function react(i,way=0){
       game.gold[i]=true
       if(proof)message('✦ '+technique(proof.kind,t))
       audio.gold(pan(i));buzz([14,30,22])
-      board.pop(i,.4,2.2)
+      board.pop(i,.4,2.2);fx.gust(1.1)
       fx.sparks(x,y,10,u);fx.petals(x,y,4,u)
     }else{audio.mark(pan(i),flow,way);board.pop(i,.24)}
   }else if(color===ink.green){
@@ -310,10 +321,10 @@ function find(i){
   const [x,y,u]=spot(i),before=tints,row=Math.floor(i/n)
   snapshot();a[i]=2
   audio.cat(row%3,pan(i));buzz([20,40,30])
-  board.pop(i,.46,2.7)
+  board.pop(i,.46,2.7);fx.gust(1.6)
   board.beam(i,[...new Set(Object.values(groups(p.grid,i)).flat())],90)
   fx.hearts(x,y,5,u);fx.petals(x,y,9,u)
-  if(!reduce)$('#score').parentElement.animate([{transform:'scale(1)'},{transform:'scale(1.16) rotate(-2deg)'},{transform:'scale(1)'}],{duration:420,easing:'ease-out'})
+  bump($('#score').parentElement,.16,420,-2)
   if(a.filter(v=>v===2).length===n){win(i);return}
   // Guesses that this cat proves right turn green one after another.
   const after=shown(),right=a.flatMap((_,j)=>before[j]===ink.pencil&&after[j]===ink.green?[j]:[])
@@ -347,7 +358,7 @@ function win(i){
   later(520,()=>{
     audio.finale(cats.map(pan),gap)
     cats.forEach((j,k)=>board.hop(j,k*gap*1000,.5,5200))
-    fx.shower(54,3.4)
+    fx.shower(44,2.2);fx.gust(3)
     board.breeze()
   })
   cats.forEach((j,k)=>later(520+k*gap*1000,()=>{const [x,y,u]=spot(j);fx.hearts(x,y,2,u)}))
@@ -442,7 +453,7 @@ root.onpointerdown=e=>{
   if(i<0)return
   if(lost){
     board.pop(i,.1)
-    if(!reduce)$('#card .go').animate([{transform:'scale(1)'},{transform:'scale(1.05)'},{transform:'scale(1)'}],{duration:360,easing:'ease-out'})
+    bump($('#card .go'),.05,360)
     return
   }
   const again=lastTap?.i===i,tap=lastTap
@@ -695,16 +706,13 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')dismiss()})
 $('#close').onclick=()=>modal.close()
 modal.onclose=()=>{startTime=performance.now()}
 
-// After a while without input the scenery and the cats settle down too.
-let quiet,stirred=-Infinity
+// Cats nap when nobody has touched anything for a while.
+let stirred=-Infinity
 function stir(){
   const now=performance.now()
-  if(now-stirred<900)return
+  if(lost||now-stirred<900)return
   stirred=now
-  clearTimeout(quiet)
-  document.documentElement.classList.remove('still')
-  if(!lost)board.stir()
-  quiet=setTimeout(()=>document.documentElement.classList.add('still'),75000)
+  board.stir()
 }
 for(const event of ['pointerdown','pointermove','keydown','wheel'])document.addEventListener(event,stir,{passive:true})
 // Cats watch the mouse wherever it goes.

@@ -1,4 +1,6 @@
 import {ink} from './marks.js'
+import {run} from './clock.js'
+import {front} from './shapes.js'
 import {bloom,upright} from './blooms.js'
 import {cat,coats,eye,face,lid,tail} from './cats.js'
 import * as T from 'three'
@@ -10,11 +12,14 @@ export const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
 const pi=Math.PI
 
 function cross(){
-  return mergeGeometries([-1,1].map(s=>new RoundedBoxGeometry(.46,.078,.064,1,.032).rotateZ(s*pi/4)))
+  return front(mergeGeometries([-1,1].map(s=>new RoundedBoxGeometry(.46,.078,.064,1,.032).rotateZ(s*pi/4))))
 }
 // Everything that moves is a damped spring, so motions blend when they overlap.
 const spring=(x=0)=>({x,v:0,to:x})
-const moving=s=>Math.abs(s.to-s.x)>.0015||Math.abs(s.v)>.015
+// Smaller than a third of a pixel counts as arrived. A swing of a pixel or two
+// is still visible, but half the frames will do for it.
+const moving=s=>Math.abs(s.to-s.x)>.005||Math.abs(s.v)>.06
+const bold=s=>Math.abs(s.to-s.x)>.03||Math.abs(s.v)>.6
 function move(s,stiff,damp,h){
   s.v+=((s.to-s.x)*stiff-s.v*damp)*h
   s.x+=s.v*h
@@ -24,9 +29,10 @@ const soft=[['size',250,21],['lift',450,13.5],['mark',430,20],['flower',260,15],
 export function makeBoard(root){
   const canvas=document.createElement('canvas')
   root.append(canvas)
-  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true})
+  const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'low-power'})
   if(!gl)return flat(canvas)
-  const renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true})
+  const renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true})
+  renderer.setClearColor(0x956957)
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.1,40)
   camera.position.z=12
   const light=new T.DirectionalLight(0xfff4de,2.05)
@@ -42,7 +48,7 @@ export function makeBoard(root){
     meshes.push(m)
     return m
   }
-  const pads=mesh(new RoundedBoxGeometry(.976,.976,.33,2,.133),121)
+  const pads=mesh(front(new RoundedBoxGeometry(.976,.976,.33,2,.133)),121)
   const xmark=mesh(cross(),121)
   const badge=mesh(new T.CircleGeometry(.305,24),121)
   const shade=mesh(new T.CircleGeometry(.386,20).scale(1,.89,1),121,false,0x67462e)
@@ -70,13 +76,13 @@ export function makeBoard(root){
     m.setMatrixAt(m.count++,whole.multiplyMatrices(body,obj.matrix))
   }
 
-  let n=0,shape,tiles=[],queue=[],raf=0,last=0,hover=-1,pressed=-1,petted=-1
+  let n=0,shape,tiles=[],queue=[],awake=false,calm=false,last=0,hover=-1,pressed=-1,petted=-1
   let sway=0,asleep=false,doze,blink,nudge
   const gaze={x:0,y:0,to:[0,0],pull:0,want:0}
   function wake(){
-    if(raf)return
-    last=performance.now()
-    raf=requestAnimationFrame(draw)
+    if(!awake){awake=true;last=performance.now()}
+    calm=false
+    run(draw)
   }
   function after(ms,fn){
     if(reduce||!(ms>0)){fn();wake();return}
@@ -90,14 +96,16 @@ export function makeBoard(root){
     after(ms+20,()=>{})
   }
 
+  // Tells how lively the board is: 2 for bouncing, 1 for blinks, glances, fading
+  // light and swaying flowers, 0 when it has come to rest.
   function advance(now){
-    const dt=Math.min(.05,(now-last)/1000)
+    const dt=Math.max(0,Math.min(.05,(now-last)/1000))
     last=now
     if(queue.length){
       const due=queue.filter(e=>e.at<=now)
       if(due.length){queue=queue.filter(e=>e.at>now);due.forEach(e=>e.fn())}
     }
-    let alive=petted>=0
+    let alive=petted>=0?2:0
     const steps=Math.max(1,Math.ceil(dt*240)),h=dt/steps
     for(const t of tiles){
       t.lift.to=t.i===pressed?-.1:t.i===hover?.026:0
@@ -106,24 +114,25 @@ export function makeBoard(root){
         if(!moving(s)){s.x=s.to;s.v=0;continue}
         if(reduce){s.x=s.to;s.v=0;continue}
         for(let k=0;k<steps;k++)move(s,stiff,damp,h)
-        alive=true
+        alive=Math.max(alive,bold(s)?2:1)
       }
-      if(t.glow>.012){t.glow*=Math.exp(-dt*4.6);alive=true}else t.glow=0
-      if(t.blink&&now-t.blink<190)alive=true
+      if(t.glow>.03){t.glow*=Math.exp(-dt*4.6);alive||=1}else t.glow=0
+      if(t.blink&&now-t.blink<190)alive||=1
       else t.blink=0
     }
     const near=1-Math.exp(-dt*13)
     for(const [key,to] of [['x',gaze.to[0]],['y',gaze.to[1]],['pull',gaze.want]]){
       const d=to-gaze[key]
       gaze[key]+=reduce?d:d*near
-      if(Math.abs(d)>.012)alive=true
+      if(Math.abs(d)>.03)alive||=1
     }
-    sway=sway>.02?sway*Math.exp(-dt*.34):0
-    return alive||sway>0
+    sway=sway>.03?sway*Math.exp(-dt*.6):0
+    return alive||+(sway>0)
   }
-  function draw(now){
-    raf=0
-    if(!n)return
+  function draw(now,beat){
+    if(!n)return awake=false
+    if(calm&&beat%2)return true
+    awake=false
     const alive=advance(now)
     for(const m of meshes)m.count=0
     for(const t of tiles){
@@ -172,9 +181,11 @@ export function makeBoard(root){
       if(m.instanceColor)m.instanceColor.needsUpdate=true
     }
     renderer.render(scene,camera)
-    if(raf)return
-    if(alive)raf=requestAnimationFrame(draw)
-    else if(queue.length){
+    // An event that just fired may already have asked for more.
+    if(awake)return true
+    calm=alive===1
+    if(alive)return awake=true
+    if(queue.length){
       // Nothing moves until the next event, so rest until then.
       clearTimeout(nudge)
       nudge=setTimeout(wake,Math.max(0,Math.min(...queue.map(e=>e.at))-performance.now()))

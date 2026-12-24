@@ -23,7 +23,17 @@ Every move answers on press, in sound and in motion.
 
 Rewards are never taken back within a round, except that undoing a mark folds its flowers. Cats can be petted at any time. Time is saved but never shown. A mark on a hidden cat turns red and stays for the round. The second one ends the round.
 
-After 75 seconds without input the cats nap, the scenery pauses and nothing is drawn.
+After 75 seconds without input the cats nap and nothing is drawn.
+
+## Staying cool
+
+A phone should not get warm from this game, so every picture has to earn its place.
+
+- `clock.js` is the only frame loop. It keeps to about 60 pictures a second on faster screens, lets slow motions use every second one, and stops when nothing moves.
+- Clouds and petals (`air.js`) drift on the wind that good moves raise, then hang still. Endless CSS animations are avoided, because a single one keeps the whole page redrawing.
+- Particles (`fx.js`) redraw only the area they touch.
+- Meshes leave out faces the camera never sees (`shapes.js`).
+- Nature sounds are rendered once per theme into a loop.
 
 ## Sound
 
@@ -39,4 +49,4 @@ The level picker groups boards by difficulty. Save keys always refer to the orig
 
 Board sizes 5 through 11 each have their own palette, scenery, flowers, instrument, nature sounds and music loop.
 
-Run `npm test` to verify the solutions, markings, finished groups, the tune and both hint languages. The build recomputes `difficulty.json`. The generator filters its candidate pool with the same rules, excluding boards that stall without guessing.
+Run `npm test` to verify the solutions, markings, finished groups, the tune, the frame clock and both hint languages. The build recomputes `difficulty.json`. The generator filters its candidate pool with the same rules, excluding boards that stall without guessing.

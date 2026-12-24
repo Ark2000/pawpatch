@@ -9,8 +9,10 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const Context=globalThis.AudioContext||globalThis.webkitAudioContext
 
 // `song` reports the position in the current track, so notes follow its chords.
+// Blocks of 10 ms still feel instant and wake a phone far less often than the
+// smallest it could do.
 // `make` lets tests render the same graph offline.
-export function sound(settings,song=()=>0,make=()=>new Context({latencyHint:'interactive'})){
+export function sound(settings,song=()=>0,make=()=>new Context({latencyHint:.01})){
   let ctx,effects,space,wild,mew,rumble,scenery,size=5
   const active=new Set(),notes=new Map(),tune=melody()
 
@@ -28,15 +30,14 @@ export function sound(settings,song=()=>0,make=()=>new Context({latencyHint:'int
   function furnish(){
     const [left,right]=room(ctx.sampleRate),buffer=ctx.createBuffer(2,left.length,ctx.sampleRate)
     buffer.copyToChannel(left,0);buffer.copyToChannel(right,1)
-    const hall=ctx.createConvolver(),tail=ctx.createGain(),far=ctx.createConvolver()
-    hall.buffer=far.buffer=buffer
+    const hall=ctx.createConvolver(),tail=ctx.createGain()
+    hall.buffer=buffer
     tail.gain.value=.34
     space.connect(hall).connect(tail).connect(effects)
-    far.connect(wild)
-    scenery=nature(ctx,wild,far)
-    scenery.scene(size)
-    warm()
+    scenery=nature(ctx,wild)
+    surround();warm()
   }
+  const surround=()=>scenery?.(settings.quiet?0:size)
   function unlock(force=false){
     if(!Context||(settings.muted&&settings.quiet&&!ctx&&!force))return
     if(!ctx)build()
@@ -54,6 +55,7 @@ export function sound(settings,song=()=>0,make=()=>new Context({latencyHint:'int
     if(!ctx)return
     effects.gain.setTargetAtTime(settings.muted?0:settings.sfx/100,ctx.currentTime,.01)
     wild.gain.setTargetAtTime(settings.quiet?0:(settings.nature/100)**1.4,ctx.currentTime,.05)
+    surround()
   }
   function stop(){
     for(const source of active)try{source.stop()}catch{}
@@ -144,7 +146,7 @@ export function sound(settings,song=()=>0,make=()=>new Context({latencyHint:'int
     prepare(){if(Context&&!ctx&&!(settings.muted&&settings.quiet))build()},
     theme(n){
       size=n;tune.rest()
-      if(scenery){scenery.scene(n);warm()}
+      if(scenery){surround();warm()}
     },
     // A proven mark plays the tune. Sliding runs up or down the scale.
     mark(pan,flow,way){

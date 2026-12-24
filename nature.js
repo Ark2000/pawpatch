@@ -1,7 +1,11 @@
 import {scale} from './tune.js'
+import {room} from './voices.js'
 // Quiet scenery for the ears. Noise beds move with slow oscillators of
-// unrelated periods, so a scene never audibly repeats. Calls are sparse.
-const rate=22050
+// unrelated periods, and calls are sparse. Each scene is recorded once into a
+// loop of three quarters of a minute, because playing a loop costs a phone far
+// less than running all those filters without end.
+const rate=24000,long=46,fold=3
+const Offline=globalThis.OfflineAudioContext
 const between=(a,b)=>a+Math.random()*(b-a)
 
 function texture(ctx,seconds,fill){
@@ -44,43 +48,53 @@ const scenes=[
   {level:1.07,beds:[['lowpass',420,.5,.42,190,11.3,.75]],loops:[[crickets,5,.05],[crickets,7,.028]],calls:[['owl',19,43]]}
 ]
 
-export function nature(ctx,out,space){
-  let noise,current,shown,timer
-  function bed([type,hz,q,level,sway,period,swell],to,pan){
-    noise??=texture(ctx,5,hiss)
+function compose(ctx,size){
+  const {level,beds,loops=[],calls:list}=scenes[size-5]
+  const out=ctx.createGain(),far=ctx.createConvolver(),sides=room(ctx.sampleRate)
+  const hall=ctx.createBuffer(2,sides[0].length,ctx.sampleRate),noise=texture(ctx,5,hiss)
+  sides.forEach((data,c)=>hall.copyToChannel(data,c))
+  far.buffer=hall
+  out.gain.value=level
+  out.connect(ctx.destination);far.connect(ctx.destination)
+  const spread=k=>[-.45,.45,0][k%3]
+  function through(source,gain,pan,...to){
+    const side=ctx.createStereoPanner()
+    side.pan.value=pan
+    source.connect(gain).connect(side)
+    for(const node of to)side.connect(node)
+  }
+  beds.forEach(([type,hz,q,loud,sway,period,swell],k)=>{
     const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain()
-    const slow=ctx.createOscillator(),width=ctx.createGain(),depth=ctx.createGain(),side=ctx.createStereoPanner()
+    const slow=ctx.createOscillator(),width=ctx.createGain(),depth=ctx.createGain()
     source.buffer=noise;source.loop=true
     filter.type=type;filter.frequency.value=hz;filter.Q.value=q
-    gain.gain.value=level*(1-swell/2)
+    gain.gain.value=loud*(1-swell/2)
     slow.frequency.value=1/period
-    width.gain.value=sway;depth.gain.value=level*swell/2
-    side.pan.value=pan
+    width.gain.value=sway;depth.gain.value=loud*swell/2
     slow.connect(width).connect(filter.frequency)
     slow.connect(depth).connect(gain.gain)
-    source.connect(filter).connect(gain).connect(side).connect(to)
+    source.connect(filter)
+    through(filter,gain,spread(k),out)
     source.start(0,Math.random()*4);slow.start()
-    return [source,slow]
-  }
-  function loop([fill,seconds,level],to,pan){
-    const source=ctx.createBufferSource(),gain=ctx.createGain(),side=ctx.createStereoPanner()
+  })
+  loops.forEach(([fill,seconds,loud],k)=>{
+    const source=ctx.createBufferSource(),gain=ctx.createGain()
     source.buffer=texture(ctx,seconds,fill);source.loop=true
-    gain.gain.value=level;side.pan.value=pan
-    source.connect(gain).connect(side).connect(to)
+    gain.gain.value=loud
+    through(source,gain,spread(k),out)
     source.start()
-    return [source]
-  }
+  })
   // One soft whistle that slides between two pitches.
-  function whistle(when,from,to,seconds,level,pan){
-    const osc=ctx.createOscillator(),gain=ctx.createGain(),side=ctx.createStereoPanner()
+  function whistle(when,from,to,seconds,loud,pan){
+    const osc=ctx.createOscillator(),gain=ctx.createGain(),echo=ctx.createGain()
     osc.frequency.setValueAtTime(from,when)
     osc.frequency.exponentialRampToValueAtTime(to,when+seconds)
     gain.gain.setValueAtTime(0,when)
-    gain.gain.linearRampToValueAtTime(level,when+seconds*.3)
+    gain.gain.linearRampToValueAtTime(loud,when+seconds*.3)
     gain.gain.linearRampToValueAtTime(0,when+seconds)
-    side.pan.value=pan
-    osc.connect(gain).connect(side)
-    side.connect(current.gain);side.connect(current.far)
+    echo.gain.value=.9
+    echo.connect(far)
+    through(osc,gain,pan,out,echo)
     osc.start(when);osc.stop(when+seconds+.02)
   }
   const calls={
@@ -93,7 +107,7 @@ export function nature(ctx,out,space){
       whistle(when,hz,hz*1.35,.05,between(.012,.04),between(-.7,.7))
     },
     chime(when){
-      const notes=scale(shown).filter(m=>m>78),pan=between(-.6,.6)
+      const notes=scale(size).filter(m=>m>78),pan=between(-.6,.6)
       for(let k=0;k<3;k++){
         const hz=440*2**((notes[Math.random()*notes.length|0]-69)/12)
         whistle(when+k*between(.16,.4),hz,hz,1.6,.016,pan)
@@ -104,34 +118,49 @@ export function nature(ctx,out,space){
       whistle(when,392,370,.24,.045,pan);whistle(when+.42,392,349,.5,.05,pan)
     }
   }
-  function plan(until=ctx.currentTime+3){
-    for(const call of current.calls){
-      while(call.next<until){calls[call.name](call.next);call.next+=between(call.min,call.max)}
-    }
-  }
+  for(const [name,min,max] of list)for(let t=between(1,max);t<long;t+=between(min,max))calls[name](t)
+}
+// The tail is folded over the beginning, so the loop has no seam.
+export async function record(size){
+  const ctx=new Offline(2,(long+fold)*rate,rate)
+  compose(ctx,size)
+  const all=await ctx.startRendering()
+  return [0,1].map(c=>{
+    const data=all.getChannelData(c),loop=data.slice(0,long*rate),end=fold*rate
+    for(let i=0;i<end;i++)loop[i]=data[i]*Math.sqrt(i/end)+data[long*rate+i]*Math.sqrt(1-i/end)
+    return loop
+  })
+}
+
+export function nature(ctx,out){
+  const made=new Map()
+  let current,shown
   function hush(){
     if(!current)return
-    const {gain,nodes}=current,end=ctx.currentTime+1.6
-    clearInterval(timer)
-    gain.gain.cancelScheduledValues(ctx.currentTime)
-    gain.gain.setTargetAtTime(0,ctx.currentTime,.4)
-    nodes.forEach(node=>node.stop(end))
+    current.gain.gain.cancelScheduledValues(ctx.currentTime)
+    current.gain.gain.setTargetAtTime(0,ctx.currentTime,.4)
+    current.source.stop(ctx.currentTime+2)
     current=null
   }
-  return {plan,scene(size){
+  // Size 0 is silence. The last few recordings are kept for the way back.
+  return async size=>{
     if(size===shown)return
-    hush()
     shown=size
-    const {level,beds,loops=[],calls:list}=scenes[size-5]
-    const gain=ctx.createGain(),far=ctx.createGain()
+    hush()
+    if(!size||!Offline)return
+    if(!made.has(size)){
+      const sides=await record(size),loop=ctx.createBuffer(2,long*rate,rate)
+      sides.forEach((data,c)=>loop.copyToChannel(data,c))
+      made.set(size,loop)
+      if(made.size>2)made.delete(made.keys().next().value)
+      if(shown!==size||current)return
+    }
+    const source=ctx.createBufferSource(),gain=ctx.createGain()
+    source.buffer=made.get(size);source.loop=true
     gain.gain.value=0
-    gain.gain.setTargetAtTime(level,ctx.currentTime,1.1)
-    far.gain.value=.9
-    gain.connect(out);far.connect(space)
-    const spread=k=>[-.45,.45,0][k%3]
-    current={gain,far,
-      nodes:[...beds.flatMap((v,k)=>bed(v,gain,spread(k))),...loops.flatMap((v,k)=>loop(v,gain,spread(k)))],
-      calls:list.map(([name,min,max])=>({name,min,max,next:ctx.currentTime+between(1,max)}))}
-    if(list.length)timer=setInterval(plan,1500)
-  }}
+    gain.gain.setTargetAtTime(1,ctx.currentTime,1.1)
+    source.connect(gain).connect(out)
+    source.start(0,Math.random()*long)
+    current={source,gain}
+  }
 }

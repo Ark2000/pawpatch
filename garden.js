@@ -1,3 +1,6 @@
+import {tween} from './clock.js'
+import {reduce} from './render.js'
+
 // The hillside keeps the score. Every finished group plants something there.
 const ring=(count,draw)=>Array.from({length:count},(_,i)=>draw(i*360/count)).join('')
 const stem=(d='M20 60Q17 46 20 32')=>'<path d="'+d+'" stroke="#5fa35f" stroke-width="2.6" fill="none"/><path d="M19 49Q9 48 8 39 18 39 19 49M20 53Q31 52 32 43 22 43 20 53" fill="#78b96c"/>'
@@ -16,18 +19,9 @@ const plants=[
     : '<path fill="#8a6553" d="M17 50h6v10h-6z"/><g fill="'+['#5f9d8c','#5a86ad'][k]+'"><path d="M20 24 36 54H4Z"/><path d="M20 12 32 37H8Z"/></g><path fill="#fff" d="M20 11 26 24 22 22 20 26 17 22 14 24Z"/><path fill="#ffffffd0" d="M8 37 5 43 12 41 16 44 20 41 25 44 29 41 35 43 32 37Z"/>',
   k=>'<path fill="'+['#ffe58d','#fff7d6','#ffd1a1'][k]+'" d="M20 14 24.5 26 37 30 24.5 34 20 46 15.5 34 3 30 15.5 26Z"/>'
 ]
-const airs=[
-  '<path fill="#fff" d="M10 3C15 5 15 14 10 18 5 14 5 5 10 3"/>',
-  '<path fill="#ffb9cf" d="M10 18C1 12 2 3 6.5 3Q9 3 10 6 11 3 13.5 3C18 3 19 12 10 18"/>',
-  '<circle cx="10" cy="10" r="7.5" fill="#ffffff30" stroke="#fff" stroke-width="1.5"/><path d="M6 9Q6.5 6 9 5.5" stroke="#fff" stroke-width="1.7" fill="none"/>',
-  '<circle cx="10" cy="10" r="3.5" fill="#fffbd1"/><circle cx="10" cy="10" r="8" fill="#fffbd150"/>',
-  '<path fill="#f0803c" d="M10 2C18 6 16 14 10.6 16L10.5 20H9.500L9.4 16C4 14 2 6 10 2"/>',
-  '<path d="M10 2V18M3 6 17 14M3 14 17 6" stroke="#fff" stroke-width="1.9" fill="none"/>',
-  '<circle cx="10" cy="10" r="3" fill="#ffec9e"/><circle cx="10" cy="10" r="8.5" fill="#ffe58a40"/>'
-]
 const part=v=>v-Math.floor(v)
 
-export function makeGarden(bed,air){
+export function makeGarden(bed){
   let size,grown=0,scene
   // Golden steps scatter plants evenly, however many there are.
   function spot(k){
@@ -37,19 +31,17 @@ export function makeGarden(bed,air){
   function plant(k){
     const at=spot(k),el=document.createElement('i')
     el.innerHTML='<svg viewBox="0 0 40 60">'+plants[size-5](k%3)+'</svg>'
-    el.style.cssText='left:'+at.x+'%;'+(at.sky?'top:':'bottom:')+at.y+'svh;z-index:'+(at.sky?1:Math.round(100-at.y*10))+';--big:'+at.big+';--lean:'+((part(k*.37)-.5)*14).toFixed(1)+'deg'
+    el.style.cssText='left:'+at.x+'%;'+(at.sky?'top:':'bottom:')+at.y+'svh;z-index:'+(at.sky?1:Math.round(100-at.y*10))
+    el.dataset.big=at.big;el.dataset.lean=((part(k*.37)-.5)*14).toFixed(1)
+    el.style.setProperty('--big',at.big);el.style.setProperty('--lean',el.dataset.lean+'deg')
     bed.append(el)
     return el
-  }
-  function float(){
-    air.innerHTML=Array.from({length:13},(_,k)=>
-      '<i style="left:'+(part(.08+k*.618)*100).toFixed(1)+'%;--big:'+(.55+part(k*.39)*.75).toFixed(2)+';--long:'+(15+part(k*.77)*17).toFixed(1)+'s;--late:-'+(part(k*.53)*32).toFixed(1)+'s;--high:'+(8+part(k*.29)*76).toFixed(0)+'svh"><svg viewBox="0 0 20 20">'+airs[size-5]+'</svg></i>').join('')
   }
   return {
     // Show a level's garden at once, without ceremony.
     set(n,count,level){
       const same=scene===level+':'+n&&count>=grown
-      if(size!==n){size=n;float()}
+      size=n
       if(!same){bed.replaceChildren();grown=0}
       scene=level+':'+n
       while(grown<count){plant(grown++).classList.add('up')}
@@ -58,7 +50,17 @@ export function makeGarden(bed,air){
     next(){
       const el=plant(grown++)
       return {
-        up(){el.classList.add('up')},
+        up(){
+          el.classList.add('up')
+          if(reduce)return
+          const {big,lean}=el.dataset
+          el.style.willChange='transform'
+          tween(850,p=>{
+            const size=1-Math.exp(-6*p)*Math.cos(9*p)
+            el.style.transform=p<1?'rotate('+lean+'deg) scale('+(big*size).toFixed(3)+')':''
+            if(p===1)el.style.willChange=''
+          })
+        },
         get at(){
           const box=el.getBoundingClientRect()
           return [box.left+box.width/2,size===11?box.top+box.height/2:box.bottom-6]
