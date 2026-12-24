@@ -28,11 +28,9 @@ $('#sound').onclick=()=>{
   else play('pop')
 }
 const t=(zh,en)=>save.zh?zh:en
-const musicLabel=musicControl($('#music'),save,persist,t)
-const original=puzzles.map((_,id)=>id)
+const musicTheme=musicControl($('#music'),save,persist,t)
 const ordered=ratings.map(r=>r.id)
-const sequence=()=>save.classic?original:ordered
-const number=id=>sequence().indexOf(id)+1
+const number=id=>ordered.indexOf(id)+1
 function difficulty(id){
   const rank=Math.floor(ordered.indexOf(id)/20)
   return t(['入门','轻松','进阶','挑战','高手'][rank],['Starter','Easy','Medium','Hard','Expert'][rank])
@@ -81,7 +79,7 @@ function enter(i,replay=false){
 function labels(){
   dismiss()
   theme(n,t)
-  musicLabel()
+  musicTheme(n)
   soundLabel()
   document.documentElement.lang=save.zh?'zh-CN':'en'
   $('#rule').textContent=t('每行、每列、每种颜色各一只猫，斜角也不能相邻','One cat per row, column and color. No touching, even diagonally.')
@@ -315,31 +313,27 @@ function show(title,html,action,fn){
 function victory(){
   const gold=Object.keys(game.gold).length
   const end=Object.values(save.games).filter(g=>g.best!=null).length===100
-  const order=sequence(), pos=number(index)
+  const order=ordered, pos=number(index)
   const next=[...order.slice(pos),...order.slice(0,pos-1)].find(id=>save.games[id]?.best==null)??order[pos]??-1
   show(end?t('百关全通！','All 100 complete!'):t('猫咪到齐啦！','All cats found!'),
     '<img class="win" src="cover.webp" alt=""><p>'+$('#level').textContent+' · '+clock(game.time)+' · '+t('最佳 ','Best ')+clock(game.best)+'</p><p class="earned">✦ '+t('本局金叉','Gold crosses')+' × '+gold+'</p>',
     next<0?t('选关','Levels'):t('下一关','Next level'),()=>next<0?list():enter(next,save.games[next]?.best!=null))
 }
 function list(){
-  const ids=sequence()
+  const ids=ordered
   const count=Object.values(save.games).filter(g=>g.best!=null).length
-  const mode=t('按难度','Difficulty'),classic=t('原顺序','Original')
   const buttons=ids.map((id,i)=>{
     const classes=[save.games[id]?.best!=null?'done':'',index===id?'current':''].join(' ')
     const title=difficulty(id)+' · '+puzzles[id].grid.length+'×'+puzzles[id].grid.length
     return '<button title="'+title+'" class="'+classes+'">'+(i+1)+'</button>'
   })
   const rows=Array.from({length:5},(_,j)=>{
-    const title=save.classic?(j*20+1)+' – '+(j*20+20):difficulty(ids[j*20])
+    const title=difficulty(ids[j*20])
     return '<h3>'+title+'</h3><div class="list">'+buttons.slice(j*20,j*20+20).join('')+'</div>'
   })
   show(t('选择关卡','Levels')+' · '+count+'/100',
-    '<div class="order"><button aria-pressed="'+!save.classic+'">'+mode+'</button><button aria-pressed="'+!!save.classic+'">'+classic+'</button></div>'+rows.join(''))
+    rows.join(''))
   if(lost)return
-  document.querySelectorAll('.order button').forEach((b,j)=>b.onclick=()=>{
-    save.classic=!!j;persist();labels();list()
-  })
   document.querySelectorAll('.list button').forEach((b,i)=>b.onclick=()=>{
     const id=ids[i]
     enter(id,save.games[id]?.cells?.filter(x=>x===2).length===puzzles[id].grid.length)
@@ -412,5 +406,5 @@ modal.oncancel=e=>{if(lost)e.preventDefault()}
 modal.onclose=()=>{startTime=performance.now()}
 document.onvisibilitychange=()=>{startTime=performance.now();persist()}
 window.onpagehide=persist
-enter(save.index??sequence()[0])
+enter(save.index??ordered[0])
 setInterval(tick,500)

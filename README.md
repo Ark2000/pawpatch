@@ -12,8 +12,8 @@ Run `npm ci`, then `npm run build` to rebuild the bundle. GitHub Pages serves `d
 
 Hint advances through four prompts, from an area of interest to an explained move. Board input dismisses it. The coach and gold marks use the same visible evidence. Brown crosses are guesses and do not remove candidates. Recent moves can prioritize a related deduction.
 
-The level picker switches between difficulty and original order. Save keys always refer to the original level ID. Each of the five bands contains 20 boards. Ratings estimate complexity using the hardest technique, consecutive deduction waves, opportunities to progress, board size and patch boundaries. They are heuristic and have not been calibrated against player data.
+The level picker groups boards by difficulty. Save keys always refer to the original level ID. Each of the five bands contains 20 boards. Ratings estimate complexity using the hardest technique, consecutive deduction waves, opportunities to progress, board size and patch boundaries. They are heuristic and have not been calibrated against player data.
 
 Run `npm test` to verify the solutions, markings and both hint languages. The build recomputes `difficulty.json`. The generator filters its candidate pool with the same rules, excluding boards that stall without guessing.
 
-Board sizes 5 through 11 each have their own scenery and palette. The instrumental loop starts on load when allowed, otherwise on the first interaction. Music and sound effects have separate saved controls.
+Board sizes 5 through 11 each have their own scenery and palette. Each size has its own instrumental loop. Playback starts on load when allowed, otherwise on the first interaction. Music and sound effects have separate saved controls.
