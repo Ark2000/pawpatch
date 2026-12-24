@@ -1,3 +1,4 @@
+import {marks} from './marks.js'
 import {effects} from './audio.js'
 import puzzles from './levels.json'
 import {makeBoard, reduce} from './render.js'
@@ -34,13 +35,18 @@ function tick(){
   $('#timer').textContent=clock(game.time)
 }
 function enter(i,replay=false){
+  commitTap()
   clearTimeout(finish)
   modal.close()
   index=save.index=i;p=puzzles[i];n=p.grid.length
   pins=Array.from({length:n*n},(_,j)=>p.given.includes(Math.floor(j/n))&&p.cats[Math.floor(j/n)]===j%n)
   game=save.games[i]??={}
   if(replay||!game.cells){game.cells=pins.map(v=>v?2:0);game.time=0}
-  a=game.cells;history=[];lastTap=ptr=null;focus=-1;won=false
+  game.red??={}
+  a=game.cells
+  a.forEach((v,i)=>{if(v===1&&answer(i))game.red[i]=true})
+  restoreRed()
+  history=[];lastTap=ptr=null;focus=-1;won=false
   startTime=performance.now()
   board.reset(p.grid,pins)
   labels();paint();tick()
@@ -64,11 +70,15 @@ function message(text){
   $('#note').textContent=text||t('单击或滑动排除 · 双击放猫','Tap or drag to mark · Double-tap for a cat')
   if(text)notice=setTimeout(()=>message(),2500)
 }
+function restoreRed(){
+  for(const i of Object.keys(game.red))if(a[i]!==2)a[i]=1
+}
+function render(){board.paint(a,marks(p.grid,a,game.red))}
 function paint(){
   const count=a.filter(v=>v===2).length
   $('#score').textContent=count+' / '+n
   $('#undo').disabled=won||!history.length
-  board.paint(a);persist()
+  render();persist()
 }
 function snapshot(){
   if(history.length===150)history.shift()
@@ -117,17 +127,38 @@ function locate(e){
   const x=Math.floor((e.clientX-b.left)*n/b.width),y=Math.floor((e.clientY-b.top)*n/b.height)
   return x<0||x>=n||y<0||y>=n?-1:y*n+x
 }
+// During the double-tap window, show a provisional pencil mark only.
+let pending
+function commitTap(){
+  clearTimeout(pending)
+  if(lastTap?.candidate){
+    lockRed(lastTap.i)
+    paint()
+  }
+  lastTap=null
+}
+function lockRed(i){
+  game.red[i]=true
+  a[i]=1
+  play('miss')
+  board.pop(i,false)
+  message(t('红叉处有猫，双击找到它！','A cat is here! Double-tap the red ×.'))
+}
 function mark(i){
-  if(!ptr||i<0||a[i]===2||a[i]===ptr.mode)return
+  if(!ptr||i<0||a[i]===2||game.red[i]||a[i]===ptr.mode)return
+  if(ptr.mode&&answer(i)){
+    lockRed(i);render();return
+  }
   if(!ptr.saved){snapshot();ptr.saved=true}
   play("pop",ptr.mode?1+Math.random()*.14:.8,ptr.drag?.64:.95)
-  a[i]=ptr.mode;board.pop(i,false);board.paint(a)
+  a[i]=ptr.mode;board.pop(i,false);render()
 }
 root.oncontextmenu=e=>e.preventDefault()
 root.onpointerdown=e=>{
   if(won||ptr||!e.isPrimary)return
   const i=locate(e)
   if(i<0)return
+  if(lastTap&&(lastTap.i!==i||e.button===2))commitTap()
   root.setPointerCapture(e.pointerId)
   focus=i;ptr={id:e.pointerId,i,prev:i,mode:a[i]===1?0:1,right:e.button===2}
   board.focus(i,i)
@@ -136,7 +167,7 @@ root.onpointermove=e=>{
   const i=locate(e)
   if(!ptr){if(e.pointerType==='mouse')board.focus(i,-1);return}
   if(ptr.id!==e.pointerId||i<0||i===ptr.prev)return
-  ptr.drag=true;lastTap=null
+  ptr.drag=true;commitTap()
   mark(ptr.prev)
   const dx=i%n-ptr.prev%n,dy=Math.floor(i/n)-Math.floor(ptr.prev/n)
   const steps=Math.max(Math.abs(dx),Math.abs(dy))
@@ -151,12 +182,17 @@ root.onpointerup=e=>{
   board.focus(-1,-1)
   if(!drag&&locate(e)===i){
     if(a[i]===2){play("cat",1.1,.6);board.pop(i,true);burst(i,6);lastTap=null}
-    else if(right||lastTap?.i===i&&performance.now()-lastTap.time<380){
+    else if(right||lastTap?.i===i){
+      clearTimeout(pending)
+      if(lastTap?.candidate)a[i]=0
       if(!right&&lastTap.saved){a[i]=lastTap.before;history.pop()}
       lastTap=null;place(i)
     }else{
-      const before=a[i];mark(i)
-      lastTap={i,time:performance.now(),before,saved:ptr.saved}
+      const before=a[i],candidate=answer(i)&&!game.red[i]
+      if(candidate){a[i]=1;board.pop(i,false)}
+      else mark(i)
+      lastTap={i,before,saved:ptr.saved,candidate}
+      pending=setTimeout(commitTap,380)
     }
   }
   ptr=null;paint()
@@ -164,15 +200,21 @@ root.onpointerup=e=>{
 root.onkeydown=e=>{
   const moves={ArrowRight:1,ArrowLeft:-1,ArrowUp:-n,ArrowDown:n}
   if(won||ptr)return
+  commitTap()
   if(focus<0)focus=0
   if(e.key in moves)focus=Math.min(n*n-1,Math.max(0,focus+moves[e.key]))
   else if(e.key==='Enter')place(focus)
-  else if(e.key===' '&&a[focus]!==2){play("pop");snapshot();a[focus]=1-a[focus];paint()}
+  else if(e.key===' '&&a[focus]!==2){
+    if(game.red[focus])return
+    if(answer(focus))lockRed(focus)
+    else{play('pop');snapshot();a[focus]=1-a[focus]}
+    paint()
+  }
   else return
   e.preventDefault();board.focus(focus,-1)
 }
 function show(title,html,action,fn){
-  lastTap=null
+  commitTap()
   $('h2').textContent=title
   $('article').innerHTML=html+(action?'<button class="go">'+action+'</button>':'')
   if(action)$('.go').onclick=fn
@@ -194,19 +236,19 @@ function list(){
 $('#levels').onclick=list
 $('#lang').onclick=()=>{save.zh=!save.zh;labels();persist()}
 $('#help').onclick=()=>show(t('怎么玩？','How to play'),t(
-  '<p>每行、每列、每种颜色各藏着一只猫。猫咪互不相邻，斜角也要隔开。</p><p>单击格子画 ×，再点一次擦除。按住滑动可以连续标记。双击找猫，浅色猫咪是已知线索。</p><p>试试先找只有一个空格的颜色！</p>',
-  '<p>Find one cat in each row, column and color. Cats never touch, even diagonally.</p><p>Tap to mark or erase an ×. Drag across cells to mark several. Double-tap or right-click to find a cat. Cream cats are clues.</p><p>Start with a color that has only one possible square!</p>'),t('明白了','Got it'),()=>modal.close())
+  '<p>每行、每列、每种颜色各藏着一只猫。猫咪互不相邻，斜角也要隔开。</p><p>单击格子画 ×，再点一次擦除。按住滑动可以连续标记。双击找猫，浅色猫咪是已知线索。</p><p>绿叉表示已知猫咪能直接排除的位置，棕叉是你的推测。红叉表示误标了猫咪，双击可找到它，红叉会永久留在角落。</p>',
+  '<p>Find one cat in each row, column and color. Cats never touch, even diagonally.</p><p>Tap to mark or erase an ×. Drag across cells to mark several. Double-tap or right-click to find a cat. Cream cats are clues.</p><p>Green marks follow from known cats. Brown marks are guesses. A red mark means you crossed out a cat. Double-tap to reveal it. The red mark stays in the corner.</p>'),t('明白了','Got it'),()=>modal.close())
 $('#undo').onclick=()=>{
   if(!history.length||won||ptr)return
   play("pop",.78)
-  lastTap=null;const prev=history.pop()
+  commitTap();const prev=history.pop()
   prev.forEach((v,i)=>{if(v!==a[i])board.pop(i,false)})
-  a=game.cells=prev;paint()
+  a=game.cells=prev;restoreRed();paint()
 }
-$('#reset').onclick=()=>show(t('重新开始？','Start over?'),t('本关的标记和用时会清空。','Clear this board and restart the clock.'),t('重来','Reset'),()=>enter(index,true))
+$('#reset').onclick=()=>show(t('重新开始？','Start over?'),t('重置棋盘和用时，保留红叉。','Reset the board and timer. Red marks stay.'),t('重来','Reset'),()=>enter(index,true))
 $('#hint').onclick=()=>{
   if(won){clearTimeout(finish);victory();return}
-  lastTap=null
+  commitTap()
   const i=a.findIndex((v,i)=>answer(i)&&v===1)
   place(i<0?a.findIndex((v,i)=>answer(i)&&v===0):i)
 }

@@ -1,3 +1,4 @@
+import {ink} from './marks.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -60,12 +61,13 @@ export function makeBoard(root){
     return m
   }
   const pads=mesh(new RoundedBoxGeometry(.976,.976,.33,2,.133),121)
-  const xmark=mesh(cross(),121,0x734d46)
+  const xmark=mesh(cross(),121)
+  const badge=mesh(new T.CircleGeometry(.305,24),121,0xfffdf2)
   const shade=mesh(new T.CircleGeometry(.386,20).scale(1,.89,1),11,0x67462e)
   shade.material.transparent=true
   shade.material.opacity=.29
   const kittens=[mesh(kitten(0xffab49),11,0xffffff,true),mesh(kitten(0xffedd2),11,0xffffff,true)]
-  const obj=new T.Object3D(), tint=new T.Color(), meshes=[pads,xmark,shade,...kittens]
+  const obj=new T.Object3D(), tint=new T.Color(), meshes=[pads,xmark,badge,shade,...kittens]
   function put(m,x,y,z,w,h,d,tilt=0,spin=0){
     obj.position.set(x,y,z)
     obj.scale.set(w,h,d)
@@ -73,7 +75,7 @@ export function makeBoard(root){
     obj.updateMatrix()
     m.setMatrixAt(m.count++,obj.matrix)
   }
-  let n=0,tiles=[],states=[],pins=[],until=0,raf=0,hover=-1,pressed=-1
+  let n=0,tiles=[],marks=[],states=[],pins=[],until=0,raf=0,hover=-1,pressed=-1
   function wake(ms=0){
     until=Math.max(until,performance.now()+(reduce?0:ms))
     if(!raf)raf=requestAnimationFrame(draw)
@@ -93,9 +95,13 @@ export function makeBoard(root){
       tint.setHex(colors[t.color]).multiplyScalar(1+bump*1.25)
       pads.setColorAt(i,tint)
       put(pads,x,y+bump*.32-.025,bump,w,h,1,-.127)
-      if(states[i]===1){
-        const size=1+lift*1.55
-        put(xmark,x,y+bump*.36,.35+bump,size,size,1,0,lift)
+      if(marks[i]){
+        const small=states[i]===2
+        const size=small?.51:1+lift*1.55
+        const mx=x+(small?.31:0),my=y+bump*.36+(small?.31:0),mz=(small?1:.35)+bump
+        if(marks[i]!==ink.pencil)put(badge,mx,my,mz-.045,size,size,1)
+        xmark.setColorAt(xmark.count,tint.setHex(marks[i]))
+        put(xmark,mx,my,mz,size,size,1,0,lift)
       }
       if(states[i]===2){
         const jump=Math.max(0,lift*1.38)
@@ -104,6 +110,7 @@ export function makeBoard(root){
       }
     }
     for(const m of meshes)m.instanceMatrix.needsUpdate=true
+    if(xmark.count)xmark.instanceColor.needsUpdate=true
     pads.instanceColor.needsUpdate=true
     renderer.render(scene,camera)
     if(now<until)raf=requestAnimationFrame(draw)
@@ -123,7 +130,7 @@ export function makeBoard(root){
       tiles=grid.flat().map((color,i)=>({color,at:performance.now()+(i%n+Math.floor(i/n))*21,force:.12}))
       wake(1000)
     },
-    paint(a){states=a;wake()},
+    paint(a,m){states=a;marks=m;wake()},
     focus(i,hold){if(hover!==i||pressed!==hold){hover=i;pressed=hold;wake()}},
     pop(i,big){
       const now=performance.now()
@@ -143,14 +150,24 @@ function flat(canvas){
   const ctx=canvas.getContext('2d')
   canvas.width=canvas.height=960
   let grid,pins
-  return {reset(g,p){grid=g;pins=p},focus(){},pop(){},paint(a){
+  return {reset(g,p){grid=g;pins=p},focus(){},pop(){},paint(a,marks){
     const n=grid.length,u=960/n
     ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+u*.6+'px sans-serif'
     grid.flat().forEach((c,i)=>{
       const x=i%n*u,y=Math.floor(i/n)*u
       ctx.fillStyle='#'+colors[c].toString(16).padStart(6,'0')
       ctx.beginPath();ctx.roundRect(x+2,y+2,u-4,u-4,u*.12);ctx.fill()
-      ctx.fillStyle='#50342b';ctx.fillText(['','×',pins[i]?'😺':'😸'][a[i]],x+u/2,y+u/2)
+      if(a[i]===2)ctx.fillText(pins[i]?'😺':'😸',x+u/2,y+u/2)
+      if(!marks[i])return
+      ctx.save()
+      ctx.translate(x+u*(a[i]===2?.81:.5),y+u*(a[i]===2?.19:.5))
+      if(a[i]===2)ctx.scale(.54,.54)
+      if(marks[i]!==ink.pencil){
+        ctx.fillStyle='#fffdf2';ctx.beginPath();ctx.arc(0,0,u*.31,0,Math.PI*2);ctx.fill()
+      }
+      ctx.fillStyle='#'+marks[i].toString(16).padStart(6,'0')
+      ctx.fillText('×',0,0)
+      ctx.restore()
     })
   }}
 }
