@@ -26,3 +26,9 @@ for(const {grid,cats} of levels){
     for(const i of positions)assert.equal(result[i],a[i]===2?0:ink.pencil)
   }
 }
+const earned={0:true}
+assert.equal(marks(grid,cells,{4:true},earned)[0],ink.gold)
+cells[0]=0
+assert.equal(marks(grid,cells,{4:true},earned)[0],0)
+cells[0]=1
+assert.equal(marks(grid,cells,{4:true},earned)[0],ink.gold)

@@ -46,11 +46,15 @@ function classify(grid,known){
   return result
 }
 
-export function marks(grid,cells,red){
+export function marks(grid,cells,red,gold={}){
   // Never promote a guess to a premise. Reuse deductions throughout a drag.
   const known=[]
   cells.forEach((v,i)=>{if(v===2||red[i])known.push(i)})
   const key=known.join(',')
   if(cache?.grid!==grid||cache.key!==key)cache={grid,key,result:classify(grid,known)}
-  return cells.map((v,i)=>red[i]?ink.red:v===1?cache.result[i]:0)
+  return cells.map((v,i)=>{
+    if(red[i])return ink.red
+    if(v!==1)return 0
+    return gold[i]?ink.gold:cache.result[i]
+  })
 }

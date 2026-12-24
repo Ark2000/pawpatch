@@ -41,11 +41,16 @@ function enter(i,replay=false){
   index=save.index=i;p=puzzles[i];n=p.grid.length
   pins=Array.from({length:n*n},(_,j)=>p.given.includes(Math.floor(j/n))&&p.cats[Math.floor(j/n)]===j%n)
   game=save.games[i]??={}
-  if(replay||!game.cells){game.cells=pins.map(v=>v?2:0);game.time=0}
+  if(replay||!game.cells){game.cells=pins.map(v=>v?2:0);game.time=0;game.gold={}}
   game.red??={}
   a=game.cells
   a.forEach((v,i)=>{if(v===1&&answer(i))game.red[i]=true})
   restoreRed()
+  // Keep visible gold crosses when migrating an in-progress puzzle.
+  if(!game.gold){
+    game.gold={}
+    marks(p.grid,a,game.red).forEach((color,i)=>{if(color===ink.gold)game.gold[i]=true})
+  }
   history=[];lastTap=ptr=null;focus=-1;won=false
   startTime=performance.now()
   board.reset(p.grid,pins)
@@ -73,7 +78,13 @@ function message(text){
 function restoreRed(){
   for(const i of Object.keys(game.red))if(a[i]!==2)a[i]=1
 }
-function render(){board.paint(a,marks(p.grid,a,game.red))}
+function render(){
+  const colors=marks(p.grid,a,game.red,game.gold)
+  // A guess can become provable later. Only a deduction made at marking
+  // time earns gold; ordinary marks can still turn green.
+  colors.forEach((c,i)=>{if(c===ink.gold&&!game.gold[i])colors[i]=ink.pencil})
+  board.paint(a,colors)
+}
 function paint(){
   const count=a.filter(v=>v===2).length
   $('#score').textContent=count+' / '+n
@@ -131,7 +142,6 @@ function locate(e){
 let pending
 function commitTap(){
   clearTimeout(pending)
-  if(lastTap?.reward)feedback(lastTap.i)
   if(lastTap?.candidate){
     lockRed(lastTap.i)
     paint()
@@ -147,14 +157,16 @@ function lockRed(i){
 }
 let lastGold=-Infinity
 function feedback(i,drag=false){
-  const color=marks(p.grid,a,game.red)[i]
+  const color=marks(p.grid,a,game.red,game.gold)[i]
   if(color===ink.gold){
-    const now=performance.now()
-    if(now-lastGold>180){
-      play('gold',1,3.2)
-      burst(i,8,true)
+    if(!game.gold[i]){
+      game.gold[i]=true
+      const now=performance.now()
+      const rapid=now-lastGold<120
+      play('gold',1,rapid?1.35:3.2)
+      burst(i,rapid?4:8,true)
       lastGold=now
-    }
+    }else play('pop',1.35)
     board.pop(i,true)
   }else{
     play('pop',!color ? .8 : color===ink.green ? 1.4 : 1+Math.random()*.14,drag?.64:.95)
@@ -168,10 +180,7 @@ function mark(i){
   }
   if(!ptr.saved){snapshot();ptr.saved=true}
   a[i]=ptr.mode
-  if(!ptr.drag&&marks(p.grid,a,game.red)[i]===ink.gold){
-    ptr.reward=true
-    board.pop(i,false)
-  }else feedback(i,ptr.drag)
+  feedback(i,ptr.drag)
   render()
 }
 root.oncontextmenu=e=>e.preventDefault()
@@ -212,8 +221,11 @@ root.onpointerup=e=>{
       const before=a[i],candidate=answer(i)&&!game.red[i]
       if(candidate){a[i]=1;board.pop(i,false)}
       else mark(i)
-      lastTap={i,before,saved:ptr.saved,candidate,reward:ptr.reward}
-      pending=setTimeout(commitTap,380)
+      // A proven exclusion never needs to wait for a cat placement.
+      if(!game.gold[i]){
+        lastTap={i,before,saved:ptr.saved,candidate}
+        pending=setTimeout(commitTap,380)
+      }
     }
   }
   ptr=null;paint()
@@ -228,7 +240,7 @@ root.onkeydown=e=>{
   else if(e.key===' '&&a[focus]!==2){
     if(game.red[focus])return
     if(answer(focus))lockRed(focus)
-    else{play('pop');snapshot();a[focus]=1-a[focus]}
+    else{snapshot();a[focus]=1-a[focus];feedback(focus)}
     paint()
   }
   else return
@@ -242,10 +254,11 @@ function show(title,html,action,fn){
   modal.showModal()
 }
 function victory(){
+  const gold=Object.keys(game.gold).length
   const end=Object.values(save.games).filter(g=>g.best!=null).length===100
   const next=index<99?index+1:puzzles.findIndex((_,i)=>save.games[i]?.best==null)
   show(end?t('百关全通！','All 100 complete!'):t('猫咪到齐啦！','All cats found!'),
-    '<img class="win" src="cover.webp" alt=""><p>'+$('#level').textContent+' · '+clock(game.time)+' · '+t('最佳 ','Best ')+clock(game.best)+'</p>',
+    '<img class="win" src="cover.webp" alt=""><p>'+$('#level').textContent+' · '+clock(game.time)+' · '+t('最佳 ','Best ')+clock(game.best)+'</p><p class="earned">✦ '+t('本局金叉','Gold crosses')+' × '+gold+'</p>',
     next<0?t('选关','Levels'):t('下一关','Next level'),()=>next<0?list():enter(next,save.games[next]?.best!=null))
 }
 function list(){
@@ -257,8 +270,8 @@ function list(){
 $('#levels').onclick=list
 $('#lang').onclick=()=>{save.zh=!save.zh;labels();persist()}
 $('#help').onclick=()=>show(t('怎么玩？','How to play'),t(
-  '<p>每行、每列、每种颜色各藏着一只猫。猫咪互不相邻，斜角也要隔开。</p><p>单击格子画 ×，再点一次擦除。按住滑动可以连续标记。双击找猫，浅色猫咪是已知线索。</p><p>绿叉是直接排除，金叉是间接推理，棕叉是推测。例如某种颜色的猫只能在一列时，这列里的其他颜色就可以打金叉。</p><p>红叉表示误标了猫咪，双击可找到它，红叉会永久留在角落。</p>',
-  '<p>Find one cat in each row, column and color. Cats never touch, even diagonally.</p><p>Tap to mark or erase an ×. Drag across cells to mark several. Double-tap or right-click to find a cat. Cream cats are clues.</p><p>Green marks follow from known cats. Brown marks are guesses. Gold marks reward deductions. For example, if one color is confined to a column, you can rule out other colors in that column.</p><p> A red mark means you crossed out a cat. Double-tap to reveal it. The red mark stays in the corner.</p>'),t('明白了','Got it'),()=>modal.close())
+  '<p>每行、每列、每种颜色各藏着一只猫。猫咪互不相邻，斜角也要隔开。</p><p>单击格子画 ×，再点一次擦除。按住滑动可以连续标记。双击找猫，浅色猫咪是已知线索。</p><p>绿叉是直接排除，金叉奖励间接推理，每格每局奖励一次，找到猫后仍保留金色。棕叉是推测。例如某种颜色的猫只能在一列时，这列里的其他颜色就可以打金叉。</p><p>红叉表示误标了猫咪，双击可找到它，红叉会永久留在角落。</p>',
+  '<p>Find one cat in each row, column and color. Cats never touch, even diagonally.</p><p>Tap to mark or erase an ×. Drag across cells to mark several. Double-tap or right-click to find a cat. Cream cats are clues.</p><p>Green marks follow from known cats. Brown marks are guesses. Gold marks reward deductions once per square per game and stay gold when cats appear. For example, if one color is confined to a column, you can rule out other colors in that column.</p><p> A red mark means you crossed out a cat. Double-tap to reveal it. The red mark stays in the corner.</p>'),t('明白了','Got it'),()=>modal.close())
 $('#undo').onclick=()=>{
   if(!history.length||won||ptr)return
   play("pop",.78)
