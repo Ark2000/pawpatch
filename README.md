@@ -16,4 +16,4 @@ The level picker switches between difficulty and original order. Save keys alway
 
 Run `npm test` to verify the solutions, markings and both hint languages. The build recomputes `difficulty.json`. The generator filters its candidate pool with the same rules, excluding boards that stall without guessing.
 
-Board sizes 5 through 11 each have their own scenery and palette. The instrumental loop starts on interaction. Music and sound effects have separate saved controls.
+Board sizes 5 through 11 each have their own scenery and palette. The instrumental loop starts on load when allowed, otherwise on the first interaction. Music and sound effects have separate saved controls.
