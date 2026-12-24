@@ -93,5 +93,6 @@ export function musicControl(button,settings,persist,t,musicGain,slider){
     track.src=tracks[size-5]+'.mp3?v=10'
     sync()
   }
-  return {musicTheme,sync}
+  // Effects follow the harmony of whatever is playing right now.
+  return {musicTheme,sync,position:()=>track.paused?0:track.currentTime}
 }

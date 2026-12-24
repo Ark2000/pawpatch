@@ -2,312 +2,580 @@ import {theme} from './themes.js'
 import {musicControl} from './music.js'
 import {choose,guide,technique} from './coach.js'
 import ratings from './difficulty.json'
-import {complete} from './completion.js'
+import {complete,blooming,groups} from './completion.js'
 import {marks,ink,analyze} from './marks.js'
-import {effects} from './audio.js'
+import {sound} from './sound.js'
+import {makeFx} from './fx.js'
+import {makeThread} from './thread.js'
+import {makeGarden} from './garden.js'
+import {nameOf,say,sayGroup} from './words.js'
 import puzzles from './levels.json'
-import {makeBoard, reduce} from './render.js'
+import {makeBoard,reduce,colors} from './render.js'
 const $=q=>document.querySelector(q),root=$('#board'),board=makeBoard(root)
-const modal=$('dialog'),key='pawpatch.v1'
+const fx=makeFx($('#fx')),thread=makeThread($('#thread')),garden=makeGarden($('#garden'),$('#air'))
+const section=$('section'),modal=$('dialog'),key='pawpatch.v1'
 let save={}
 try{save=JSON.parse(localStorage.getItem(key))||{}}catch{}
+if(typeof save!=='object')save={}
 save.games??={}
 save.zh??=navigator.language.startsWith('zh')
 save.bgm??=75
 save.sfx??=100
-const {play,stop,setEffectsVolume,musicGain}=effects(save)
+save.nature??=60
+function persist(){
+  try{localStorage.setItem(key,JSON.stringify(save))}catch{}
+}
+const t=(zh,en)=>save.zh?zh:en
+const buzz=pattern=>{if(!save.muted)navigator.vibrate?.(pattern)}
+
+let music
+const audio=sound(save,()=>music?.position()||0)
+music=musicControl($('#music'),save,persist,t,audio.musicGain,slider)
 function slider(name,enabled){
   const input=$('#'+name)
   input.value=enabled?save[name]:0
   $('output[for="'+name+'"]').value=input.value+'%'
 }
-function soundLabel(){
-  slider('sfx',!save.muted)
-  const button=$('#sound')
-  button.setAttribute('aria-pressed',String(!save.muted))
-  button.ariaLabel=t('音效','Sound effects')
-  button.title=save.muted?t('开启音效','Enable sound'):t('关闭音效','Mute effects')
+function soundLabels(){
+  for(const [id,name,on,zh,en] of [['sound','sfx',!save.muted,'音效','effects'],['wild','nature',!save.quiet,'自然声','nature sounds']]){
+    slider(name,on)
+    const button=$('#'+id)
+    button.setAttribute('aria-pressed',String(on))
+    button.ariaLabel=t(zh,en)
+    button.title=on?t('关闭'+zh,'Mute '+en):t('开启'+zh,'Play '+en)
+  }
 }
 $('#sound').onclick=()=>{
   save.muted=!save.muted
-  soundLabel()
-  persist()
-  if(save.muted)stop()
-  else play('pop')
+  audio.volume();soundLabels();persist()
+  if(save.muted)audio.stop()
+  else audio.touch(0)
 }
-const t=(zh,en)=>save.zh?zh:en
-const {musicTheme,sync}=musicControl($('#music'),save,persist,t,musicGain,slider)
+$('#wild').onclick=()=>{
+  save.quiet=!save.quiet
+  audio.unlock();audio.volume();soundLabels();persist()
+}
 $('#bgm').oninput=e=>{
   const value=e.target.valueAsNumber
   if(value)save.bgm=value
   save.music=value>0
-  sync();persist()
+  music.sync();persist()
 }
 $('#sfx').oninput=e=>{
   const value=e.target.valueAsNumber
   if(value)save.sfx=value
   save.muted=!value
-  if(save.muted)stop()
-  setEffectsVolume();soundLabel();persist()
+  if(save.muted)audio.stop()
+  audio.volume();soundLabels();persist()
 }
-$('#sfx').onchange=()=>play('pop')
+$('#sfx').onchange=()=>audio.touch(0)
+$('#nature').oninput=e=>{
+  const value=e.target.valueAsNumber
+  if(value)save.nature=value
+  save.quiet=!value
+  audio.volume();soundLabels();persist()
+}
+
 const ordered=ratings.map(r=>r.id)
 const number=id=>ordered.indexOf(id)+1
 function difficulty(id){
   const rank=Math.floor(ordered.indexOf(id)/20)
   return t(['入门','轻松','进阶','挑战','高手'][rank],['Starter','Easy','Medium','Hard','Expert'][rank])
 }
-let lesson,stage,overlay
-let index,p,n,a,pins,game,startTime,history=[],won=false,lost=false,notice,finish,ptr,lastTap,focus=-1
-function persist(){
-  try{localStorage.setItem(key,JSON.stringify(save))}catch{}
+let index,p,n,a,cats,game,startTime,history=[],won=false,lost=false
+// `maybe` is a first tap on a hidden cat: shown as a mark, still undecided.
+let tints=[],open=new Set(),timers=[],notice,said=0,ptr,lastTap,pending,maybe=-1,focus=-1
+let lesson,stage,overlay,ending
+const answer=i=>cats[Math.floor(i/n)]===i
+const pan=i=>i%n/(n-1)*2-1
+const reach=(i,j)=>Math.hypot(i%n-j%n,Math.floor(i/n)-Math.floor(j/n))
+const named=i=>nameOf(index,Math.floor(i/n),t)
+const reds=()=>Object.keys(game.red).length
+// Page position of a square, and its size.
+function spot(i){
+  const box=root.getBoundingClientRect(),u=box.width/n
+  return [box.left+(i%n+.5)*u,box.top+(Math.floor(i/n)+.5)*u,u]
 }
-const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
+function later(ms,fn){
+  if(reduce)fn()
+  else timers.push(setTimeout(fn,ms))
+}
+const purring=new Set()
+function purr(who,on,side){
+  if(on)purring.add(who)
+  else purring.delete(who)
+  audio.purr(purring.size>0,side)
+}
+// Time is only kept for the save. Nobody is being hurried.
 function tick(){
   const now=performance.now()
   if(!won&&!lost&&!modal.open&&!document.hidden)game.time+=(now-startTime)/1000
   startTime=now
-  $('#timer').textContent=clock(game.time)
 }
-function enter(i,replay=false){
+
+function enter(i,replay=false,first=false){
   commitTap()
   dismiss()
-  clearTimeout(finish)
+  timers.forEach(clearTimeout);timers=[]
+  letGo()
+  purring.clear();audio.purr(false);maybe=-1
   modal.close()
-  lost=false
-  $('#close').hidden=false
+  lost=won=false
   index=save.index=i;p=puzzles[i];n=p.grid.length
-  pins=Array.from({length:n*n},(_,j)=>p.given.includes(Math.floor(j/n))&&p.cats[Math.floor(j/n)]===j%n)
+  cats=p.cats.map((c,r)=>r*n+c)
+  const given=p.given.map(r=>cats[r])
   game=save.games[i]??={}
-  if(replay||!game.cells){game.cells=pins.map(v=>v?2:0);game.time=0;game.gold={};game.completed={};game.red={}}
+  if(replay||!game.cells)Object.assign(game,{cells:p.grid.flat().map((_,j)=>given.includes(j)?2:0),time:0,gold:{},completed:{},red:{},peak:0})
   game.red??={}
   a=game.cells
-  a.forEach((v,i)=>{if(v===1&&answer(i))game.red[i]=true})
+  a.forEach((v,j)=>{if(v===1&&answer(j))game.red[j]=true})
   restoreRed()
   // Keep visible gold crosses when migrating an in-progress puzzle.
   if(!game.gold){
     game.gold={}
-    marks(p.grid,a,game.red).forEach((color,i)=>{if(color===ink.gold)game.gold[i]=true})
+    marks(p.grid,a,game.red).forEach((color,j)=>{if(color===ink.gold)game.gold[j]=true})
   }
   game.completed??={}
-  complete(a,n,game.completed) // Silent when resuming an older save.
-  history=[];lastTap=ptr=null;focus=-1;won=false
+  complete(a,p.grid,game.completed) // Silent when resuming an older save.
+  won=a.filter(v=>v===2).length===n
+  if(won)finishAll()
+  history=[];lastTap=ptr=null;focus=-1
   startTime=performance.now()
-  board.reset(p.grid,pins)
-  labels();paint();tick()
-  if(a.filter(v=>v===2).length===n){won=true;victory()}
-  else if(Object.keys(game.red).length>=2)failRound()
+  ending=null;section.classList.remove('over')
+  board.reset(p.grid,Object.fromEntries(cats.map((j,r)=>[j,given.includes(j)?0:1+(r*3+i)%4])))
+  thread.reset(n*n)
+  labels()
+  garden.set(n,Object.keys(game.completed).length,index)
+  paint(undefined,true)
+  if(!first)audio.unfold()
+  if(won)celebrated()
+  else if(reds()>=2)failRound()
 }
 function labels(){
   dismiss()
-  theme(n,t)
+  theme(n,t);fx.theme(n);audio.theme(n)
   $('#mixer').title=$('#mixer').ariaLabel=t('调节音量','Volume')
   $('#bgmLabel').textContent=t('背景音乐','Music')
   $('#sfxLabel').textContent=t('音效','Sound effects')
-  musicTheme(n)
-  soundLabel()
+  $('#natureLabel').textContent=t('自然声','Nature')
+  music.musicTheme(n)
+  soundLabels()
   document.documentElement.lang=save.zh?'zh-CN':'en'
-  $('#rule').textContent=t('每行、每列、每种颜色各一只猫，斜角也不能相邻','One cat per row, column and color. No touching, even diagonally.')
+  $('#rule').textContent=t('每行、每列、每种颜色各一只猫，斜角也要隔开','One cat per row, column and color. No touching, even diagonally.')
   $('#lang').textContent=t('EN','中文')
   $('#level').textContent=t('第 '+number(index)+' 关','Level '+number(index))
   $('#levels').title=difficulty(index)
+  $('#purr').title=t('每 8 次好操作，猫咪就呼噜一次','Every 8 good moves earn a purr')
   $('#undo span').textContent=t('撤销','Undo')
   $('#reset span').textContent=t('重来','Reset')
   $('#hint span').textContent=t('提示','Hint')
   $('#help').ariaLabel=t('玩法说明','How to play')
   $('#close').ariaLabel=t('关闭','Close')
   message()
+  ending?.()
 }
-function message(text){
+// Each line stays long enough to be read. Only the latest one waits its turn.
+function message(text,urgent=false){
   clearTimeout(notice)
-  $('#note').textContent=text||(Object.keys(game.red).length
-    ? t('已误标一次，再出现红叉就要重来','One miss. A second red × ends this round.')
-    : t('单击或滑动排除 · 双击放猫','Tap or drag to mark · Double-tap for a cat'))
-  if(text)notice=setTimeout(()=>message(),2500)
+  const now=performance.now()
+  if(text&&!urgent&&now-said<1200){notice=setTimeout(()=>message(text),said+1200-now);return}
+  said=text?now:0
+  const note=$('#note'),next=text||(reds()
+    ? t('再遇到一个红叉，这块拼布就要重新铺','One more red × and this quilt starts over')
+    : t('单击或滑动打叉 · 双击或长按找猫','Tap or drag to cross out · Double-tap or hold for a cat'))
+  if(note.textContent!==next&&!reduce)note.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:260,easing:'ease-out'})
+  note.textContent=next
+  if(text)notice=setTimeout(()=>message(),3000)
 }
 function restoreRed(){
   for(const i of Object.keys(game.red))if(a[i]!==2)a[i]=1
 }
-function render(){
-  const colors=marks(p.grid,a,game.red,game.gold)
-  // A guess can become provable later. Only a deduction made at marking
-  // time earns gold; ordinary marks can still turn green.
-  colors.forEach((c,i)=>{if(c===ink.gold&&!game.gold[i])colors[i]=ink.pencil})
-  board.paint(a,colors)
+
+// A guess can become provable later. Only a deduction made at marking time
+// earns gold; ordinary marks can still turn green.
+const seen=()=>maybe<0?a:a.map((v,i)=>i===maybe?1:v)
+function shown(){
+  return marks(p.grid,seen(),game.red,game.gold).map((color,i)=>color===ink.gold&&!game.gold[i]?ink.pencil:color)
 }
-function paint(){
-  const count=a.filter(v=>v===2).length
-  $('#score').textContent=count+' / '+n
+const proven=i=>tints[i]===ink.green||tints[i]===ink.gold
+function render(lag,gentle=false){
+  tints=shown()
+  open=won?new Set(a.flatMap((v,i)=>v===2?[]:[i])):blooming(a,p.grid,game.completed)
+  board.paint(seen(),tints,open,lag,gentle)
+  tally(gentle)
+}
+function paint(lag,gentle){
+  $('#score').textContent=a.filter(v=>v===2).length+' / '+n
   $('#undo').disabled=won||!history.length
-  render();persist()
+  render(lag,gentle);persist()
+}
+// Every settled square is one stitch in the seam and one stroke for the cats.
+const strokes=8
+function tally(gentle){
+  const settled=won?n*n:a.filter((v,i)=>v===2||proven(i)).length
+  const sewn=thread.sew(settled,gentle),old=game.peak||0
+  game.peak=Math.max(old,settled-p.given.length)
+  const purrs=Math.floor(game.peak/strokes),meter=$('#purr')
+  const fill=()=>meter.style.setProperty('--fill',won?1:game.peak%strokes/strokes)
+  // A full heart is worth a look before it starts over.
+  if(gentle||purrs===Math.floor(old/strokes))fill()
+  else{meter.style.setProperty('--fill',1);later(640,fill)}
+  meter.lastElementChild.textContent=purrs?'×'+purrs:''
+  meter.setAttribute('aria-label',t('呼噜 ','Purrs ')+purrs)
+  if(gentle||reduce)return
+  if(sewn>0){
+    const [x,y]=thread.tip()
+    fx.sparks(x,y,4,26)
+  }
+  if(game.peak>old)meter.firstElementChild.animate([{transform:'scale(1)'},{transform:'scale(1.28)'},{transform:'scale(1)'}],{duration:320,easing:'ease-out'})
+  if(!won&&purrs>Math.floor(old/strokes))contented(purrs)
+}
+function contented(purrs){
+  const box=$('#purr').getBoundingClientRect()
+  audio.flow(.32)
+  later(320,()=>{
+    fx.hearts(box.left+box.width/2,box.top,5,46)
+    fx.shower(14,1.4)
+    cats.filter(i=>a[i]===2).forEach((i,k)=>board.hop(i,k*70,.2,1700))
+    purr('all',true);later(1500,()=>purr('all',false))
+    if(!lesson)message(say('purr',t)+' ×'+purrs)
+  })
 }
 function snapshot(){
   if(history.length===150)history.shift()
   history.push(a.slice())
 }
-function burst(i,total,gold=false){
-  if(reduce)return
-  const box=root.getBoundingClientRect(),size=box.width/n
-  const x=i<0?box.left+box.width/2:box.left+(i%n+.5)*size
-  const y=i<0?box.top+box.width/2:box.top+(Math.floor(i/n)+.5)*size
-  for(let k=0;k<total;k++){
-    const el=document.createElement('span'),theta=2*Math.PI*k/total
-    el.className='fx';el.textContent=['✦','●','★','✧'][k%4]
-    el.style.cssText='left:'+x+'px;top:'+y+'px;color:'+(gold?['#ffc11c','#fffad2','#ff9300','#fff']:['#ffb412','#fff','#ff7e60','#7e60df'])[k%4]
-    document.body.append(el)
-    const d=(i<0?box.width*.8:size)*(.6+Math.random()*.6)
-    const dx=Math.cos(theta)*d,dy=Math.sin(theta)*d
-    el.animate([{transform:'translate(-50%,-50%) scale(.3)'},{transform:'translate('+dx*.75+'px,'+(dy*.75-28)+'px) scale(1.1) rotate(100deg)',offset:.55},{transform:'translate('+dx+'px,'+(dy+15)+'px) scale(0) rotate(210deg)'}],{duration:i<0?1100:520,easing:'ease-out'}).onfinish=()=>el.remove()
+
+// Finished groups open in a wave that starts at their cat, play their own
+// figure and send a seed to the hillside.
+function celebrate(done,start=110){
+  const lag=new Map()
+  done.forEach(({name,cat,cells},k)=>{
+    const at=start+k*260,[x,y]=spot(cat)
+    audio.cue(name,pan(cat),at/1000)
+    for(const j of cells){
+      const when=at+reach(cat,j)*62
+      if(open.has(j))later(when,()=>board.twirl(j))
+      else if(!lag.has(j))lag.set(j,when)
+    }
+    const slot=garden.next(),to=slot.at
+    fx.seed([x,y],to,(at+140)/1000,()=>{slot.up();audio.sprout(to[0]/innerWidth*2-1)})
+  })
+  if(done.length){
+    buzz([12,46,12,46,16])
+    later(start,()=>{if(!lesson&&!won)message(done.length>1?sayGroup('many',n,t,done.length):sayGroup(done[0].name,n,t,named(done[0].cat)))})
+  }
+  return lag
+}
+function finishAll(){
+  return complete(a.map(v=>v===2?2:1),p.grid,game.completed)
+}
+
+let flow=0,lastMark=-Infinity
+// Everything that happens when one square gets crossed out.
+function react(i,way=0){
+  const [x,y,u]=spot(i),color=marks(p.grid,seen(),game.red,game.gold)[i],now=performance.now()
+  flow=now-lastMark<2600?flow+1:0
+  lastMark=now
+  if(color===ink.gold){
+    if(!game.gold[i]){
+      const proof=analyze(p.grid,a,game.red,game.gold).proofs[i]
+      game.gold[i]=true
+      if(proof)message('✦ '+technique(proof.kind,t))
+      audio.gold(pan(i));buzz([14,30,22])
+      board.pop(i,.4,2.2)
+      fx.sparks(x,y,10,u);fx.petals(x,y,4,u)
+    }else{audio.mark(pan(i),flow,way);board.pop(i,.24)}
+  }else if(color===ink.green){
+    audio.mark(pan(i),flow,way);buzz(9)
+    board.pop(i,.26)
+    fx.petals(x,y,way?2:3,u)
+  }else{
+    audio.guess(pan(i),way);buzz(6)
+    board.pop(i,.17)
   }
 }
-const answer=i=>p.cats[Math.floor(i/n)]===i%n
-function place(i){
-  if(lost||won||i<0||a[i]===2)return
-  if(!answer(i)){
-    play("miss")
-    board.pop(i,false)
-    if(!reduce)root.animate([0,-6,5,-3,2,0].map(x=>({transform:'translateX('+x+'px)'})),{duration:260})
-    message(t('这里没有猫咪，再看看其他格子','No kitty here. Try another square.'))
-    if(a[i]!==1){snapshot();a[i]=1;completionSounds();paint()}
-    return
-  }
-  play("cat",.97+Math.random()*.09,.69)
+function cross(i,way){
+  a[i]=1
+  react(i,way)
+  const lag=celebrate(complete(a,p.grid,game.completed))
+  render((j,part)=>part==='open'?lag.get(j)||0:0)
+}
+function erase(i){
+  a[i]=0
+  audio.erase(pan(i));buzz(5);board.pop(i,.1)
+  render()
+}
+function find(i){
+  const [x,y,u]=spot(i),before=tints,row=Math.floor(i/n)
   snapshot();a[i]=2
-  completionSounds()
-  board.pop(i,true);burst(i,10)
-  if(!reduce)$('#score').animate([{transform:'scale(1)'},{transform:'scale(1.45) rotate(6deg)'},{transform:'scale(1)'}],300)
-  if(a.filter(v=>v===2).length===n){
-    tick();won=true;game.best=Math.min(game.best??Infinity,game.time)
-    play("win",1,1.35,.62)
-    burst(-1,54)
-    finish=setTimeout(victory,reduce?0:840)
+  audio.cat(row%3,pan(i));buzz([20,40,30])
+  board.pop(i,.46,2.7)
+  board.beam(i,[...new Set(Object.values(groups(p.grid,i)).flat())],90)
+  fx.hearts(x,y,5,u);fx.petals(x,y,9,u)
+  if(!reduce)$('#score').parentElement.animate([{transform:'scale(1)'},{transform:'scale(1.16) rotate(-2deg)'},{transform:'scale(1)'}],{duration:420,easing:'ease-out'})
+  if(a.filter(v=>v===2).length===n){win(i);return}
+  // Guesses that this cat proves right turn green one after another.
+  const after=shown(),right=a.flatMap((_,j)=>before[j]===ink.pencil&&after[j]===ink.green?[j]:[])
+  message(say('found',t,named(i)))
+  if(right.length){
+    audio.confirm(right.length,pan(i),.42)
+    later(900,()=>{if(!lesson&&!won)message(right.length>1?say('right',t,right.length):say('one',t))})
   }
-  paint()
+  const lag=celebrate(complete(a,p.grid,game.completed),right.length?620:260)
+  paint((j,part)=>part==='open'?lag.get(j)||0:right.includes(j)?340+reach(i,j)*72:0)
 }
-function locate(e){
-  const b=root.getBoundingClientRect()
-  const x=Math.floor((e.clientX-b.left)*n/b.width),y=Math.floor((e.clientY-b.top)*n/b.height)
-  return x<0||x>=n||y<0||y>=n?-1:y*n+x
+function place(i){
+  maybe=-1
+  if(lost||won||i<0||a[i]===2)return
+  if(answer(i)){find(i);return}
+  audio.miss(pan(i));buzz([8,60,8])
+  board.pop(i,.12)
+  message(say('none',t))
+  if(a[i]===1){paint();return}
+  snapshot();a[i]=1
+  const lag=celebrate(complete(a,p.grid,game.completed),240)
+  paint((j,part)=>part==='open'?lag.get(j)||0:0)
 }
-// During the double-tap window, show a provisional pencil mark only.
-let pending
-function commitTap(){
-  clearTimeout(pending)
-  if(lastTap?.candidate){
-    lockRed(lastTap.i)
-    paint()
+function win(i){
+  tick();won=true
+  game.best=Math.min(game.best??Infinity,game.time)
+  const extra=finishAll(),gap=.15
+  message(say('found',t,named(i)))
+  paint((j,part)=>part==='open'?430+reach(i,j)*88:0)
+  extra.forEach((_,k)=>{const slot=garden.next();later(500+k*45,slot.up)})
+  later(520,()=>{
+    audio.finale(cats.map(pan),gap)
+    cats.forEach((j,k)=>board.hop(j,k*gap*1000,.5,5200))
+    fx.shower(54,3.4)
+    board.breeze()
+  })
+  cats.forEach((j,k)=>later(520+k*gap*1000,()=>{const [x,y,u]=spot(j);fx.hearts(x,y,2,u)}))
+  buzz([20,60,20,60,20,60,40])
+  later(1150,celebrated)
+}
+// The board stays in view and playful. The next step waits quietly below it.
+function card(title,text,action,go){
+  $('#card').innerHTML='<h2>'+title+'</h2><p>'+text+'</p><button class="go">'+action+'</button>'
+  $('#card .go').onclick=go
+  section.classList.add('over')
+}
+function celebrated(){
+  ending=()=>{
+    const all=Object.values(save.games).filter(g=>g.best!=null).length===100,pos=number(index)
+    const next=[...ordered.slice(pos),...ordered.slice(0,pos-1)].find(id=>save.games[id]?.best==null)??ordered[pos]??-1
+    const gold=Object.keys(game.gold).length
+    card(all?t('百块拼布全部完成','All 100 quilts complete'):say('won',t),
+      [t('第 '+pos+' 关','Level '+pos),gold?t('金叉','Gold')+' ×'+gold:'',t('呼噜','Purrs')+' ×'+Math.floor(game.peak/strokes)].filter(Boolean).join(' · '),
+      next<0?t('选关','Levels'):t('下一块拼布','Next quilt'),()=>next<0?list():enter(next,save.games[next]?.best!=null))
   }
-  lastTap=null
+  ending()
 }
 function failRound(){
   lost=true
   clearTimeout(pending)
-  lastTap=ptr=null
-  board.focus(-1,-1)
-  paint()
-  $('#close').hidden=true
-  $('h2').textContent=t('两个红叉，本局结束','Two red marks')
-  $('article').innerHTML='<p>'+t('重新挑战本关，所有标记都会清空。','Try this level again with a clean board.')+'</p><button class="go">'+t('重新挑战','Try again')+'</button>'
-  $('.go').onclick=()=>enter(index,true)
-  modal.showModal()
+  letGo()
+  lastTap=null
+  board.focus(-1,-1);board.nap()
+  paint(undefined,true)
+  ending=()=>card(t('这一局先到这里','Let’s pause here'),t('两只猫被打了叉，重新铺一块就好','Two cats got crossed out. Lay it out afresh'),t('重新铺好','Start afresh'),()=>enter(index,true))
+  ending()
 }
 function lockRed(i){
+  maybe=-1
   game.red[i]=true
   a[i]=1
-  play('miss')
-  board.pop(i,false)
-  if(Object.keys(game.red).length>=2){failRound();return}
-  message(t('红叉处有猫，双击找到它！','A cat is here! Double-tap the red ×.'))
+  audio.oops(pan(i));buzz(28)
+  board.pop(i,.14)
+  if(reds()>=2){failRound();return}
+  message(t('这格有只猫在睡，双击抱出来就好','A cat is asleep here. Double-tap to pick it up'),true)
 }
-let lastGold=-Infinity
-function completionSounds(){
-  const cues=complete(a,n,game.completed)
-  const gain={row:1.22,column:.63,ring:1.95}
-  cues.forEach((cue,j)=>play(cue,1,gain[cue],j*.105))
-  return cues.length>0
+
+function locate(e){
+  const b=root.getBoundingClientRect()
+  return [(e.clientX-b.left)*n/b.width,(e.clientY-b.top)*n/b.height]
 }
-function feedback(i,drag=false){
-  const finished=a[i]===1&&completionSounds()
-  const color=marks(p.grid,a,game.red,game.gold)[i]
-  if(color===ink.gold){
-    if(!game.gold[i]){
-      const proof=analyze(p.grid,a,game.red,game.gold).proofs[i]
-      if(proof)message('✦ '+technique(proof.kind,t))
-      game.gold[i]=true
-      const now=performance.now()
-      const rapid=now-lastGold<120
-      play('gold',1,rapid?1.35:3.2)
-      burst(i,rapid?4:8,true)
-      lastGold=now
-    }else play('pop',1.35)
-    board.pop(i,true)
-  }else{
-    if(!finished)play('pop',!color ? .8 : color===ink.green ? 1.4 : 1+Math.random()*.14,drag?.64:.95)
-    board.pop(i,false)
+const cell=([x,y])=>x<0||x>=n||y<0||y>=n?-1:Math.floor(y)*n+Math.floor(x)
+// The first tap on a hidden cat shows a plain mark and waits, in case a second
+// tap follows. The wait is generous, because a red cross is costly.
+function commitTap(){
+  clearTimeout(pending)
+  if(lastTap?.candidate){
+    lockRed(lastTap.i)
+    if(!lost)paint()
   }
+  lastTap=null
 }
-function mark(i){
-  if(!ptr||i<0||a[i]===2||game.red[i]||a[i]===ptr.mode)return
-  if(ptr.mode&&answer(i)){
-    lockRed(i);render();return
-  }
-  if(!ptr.saved){snapshot();ptr.saved=true}
-  a[i]=ptr.mode
-  feedback(i,ptr.drag)
-  render()
+function letGo(){
+  if(!ptr)return
+  clearTimeout(ptr.timer);clearInterval(ptr.beat)
+  fx.release();board.pet(-1);board.focus(-1,-1)
+  if(ptr.purring){purr('hand',false);buzz(0)}
+  ptr=null
+}
+function petting(i){
+  const [x,y,u]=spot(i)
+  board.pet(i);board.pop(i,.2)
+  audio.mew(Math.floor(i/n)%3,pan(i));buzz(12)
+  fx.hearts(x,y,2,u)
+  ptr.pet=true
+  ptr.timer=setTimeout(()=>{
+    ptr.purring=true
+    purr('hand',true,pan(i))
+    let k=0
+    const beat=()=>{fx.hearts(x,y,1,u);if(k++%4===0)buzz(Array.from({length:52},(_,j)=>j%2?25:13))}
+    beat();ptr.beat=setInterval(beat,300)
+  },260)
+}
+// After the last cat the quilt is a toy: flowers twirl and ring.
+function play(i,way){
+  if(a[i]===2){if(way)board.hop(i);else petting(i);return}
+  const [x,y,u]=spot(i)
+  board.twirl(i);fx.petals(x,y,3,u);buzz(7)
+  if(way)audio.mark(pan(i),0,way)
+  else audio.touch(pan(i))
 }
 root.oncontextmenu=e=>e.preventDefault()
 root.onpointerdown=e=>{
-  if(document.querySelector("#volume:popover-open"))return
-  if(lost||won||ptr||!e.isPrimary)return
-  const i=locate(e)
+  if($('#volume:popover-open')||ptr||!e.isPrimary)return
+  const at=locate(e),i=cell(at)
   if(i<0)return
-  if(lastTap&&(lastTap.i!==i||e.button===2))commitTap()
+  if(lost){
+    board.pop(i,.1)
+    if(!reduce)$('#card .go').animate([{transform:'scale(1)'},{transform:'scale(1.05)'},{transform:'scale(1)'}],{duration:360,easing:'ease-out'})
+    return
+  }
+  const again=lastTap?.i===i,tap=lastTap
+  if(lastTap&&!again)commitTap()
   if(lost)return
   dismiss()
   root.setPointerCapture(e.pointerId)
-  focus=i;ptr={id:e.pointerId,i,prev:i,mode:a[i]===1?0:1,right:e.button===2}
-  board.focus(i,i)
+  focus=i
+  ptr={id:e.pointerId,i,prev:i,at}
+  board.focus(i,i);board.look(at[0]/n,at[1]/n)
+  if(won||a[i]===2){
+    lastTap=null
+    if(won)ptr.toy=true
+    if(won)play(i,0)
+    else petting(i)
+    return
+  }
+  // A flower only plays. Sweeping on from it crosses out the next squares.
+  if(open.has(i)){
+    lastTap=null;ptr.flower=true;ptr.mode=1
+    play(i,0)
+    return
+  }
+  if(again||e.button===2){
+    clearTimeout(pending)
+    // The first tap of the pair may have wiped a cross. Put it back.
+    if(tap?.erased&&again){a[i]=1;history.pop()}
+    lastTap=null;ptr.done=true
+    place(i)
+    return
+  }
+  // The mark appears under the finger at once. Erasing waits for the release,
+  // so holding a crossed square can still look for a cat.
+  ptr.had=a[i]===1
+  ptr.mode=ptr.had&&!proven(i)&&!game.red[i]?0:1
+  if(!ptr.had){
+    if(answer(i)){
+      ptr.candidate=true;maybe=i
+      react(i);render()
+    }else{ptr.saved=true;snapshot();cross(i,0)}
+  }
+  const [x,y,u]=spot(i)
+  fx.hold(x,y,Math.max(38,u*.64),170,330)
+  ptr.timer=setTimeout(()=>{
+    fx.release();ptr.done=true
+    place(i)
+  },500)
 }
-root.onpointermove=e=>{
-  const i=locate(e)
-  if(!ptr){if(e.pointerType==='mouse')board.focus(i,-1);return}
-  if(ptr.id!==e.pointerId||i<0||i===ptr.prev)return
-  ptr.drag=true;commitTap()
-  if(lost)return
-  mark(ptr.prev)
-  if(lost)return
-  const dx=i%n-ptr.prev%n,dy=Math.floor(i/n)-Math.floor(ptr.prev/n)
-  const steps=Math.max(Math.abs(dx),Math.abs(dy))
-  for(let j=1;j<=steps&&!lost;j++)mark(ptr.prev+Math.round(dx*j/steps)+n*Math.round(dy*j/steps))
-  if(lost)return
-  ptr.prev=i;board.focus(i,i)
-}
-root.onpointerleave=()=>{if(!ptr)board.focus(-1,-1)}
-root.onpointercancel=()=>{ptr=null;board.focus(-1,-1);paint()}
-root.onpointerup=e=>{
-  if(!ptr||e.pointerId!==ptr.id)return
-  const {i,right,drag}=ptr
-  board.focus(-1,-1)
-  if(!drag&&locate(e)===i){
-    if(a[i]===2){play("cat",1.1,.6);board.pop(i,true);burst(i,6);lastTap=null}
-    else if(right||lastTap?.i===i){
-      clearTimeout(pending)
-      if(lastTap?.candidate)a[i]=0
-      if(!right&&lastTap.saved){a[i]=lastTap.before;history.pop()}
-      lastTap=null;place(i)
-    }else{
-      const before=a[i],candidate=answer(i)&&!game.red[i]
-      if(candidate){a[i]=1;board.pop(i,false)}
-      else mark(i)
-      // A proven exclusion never needs to wait for a cat placement.
-      if(!game.gold[i]){
-        lastTap={i,before,saved:ptr.saved,candidate}
-        pending=setTimeout(commitTap,380)
-      }
+function sweep(i,way){
+  if(i<0||a[i]===2||game.red[i])return
+  if(ptr.mode===0){
+    if(a[i]!==1||proven(i))return
+  }else{
+    if(a[i]===1){if(open.has(i))board.twirl(i);return}
+    if(answer(i)){
+      if(!ptr.saved){snapshot();ptr.saved=true}
+      lockRed(i)
+      if(!lost)render()
+      return
     }
   }
-  ptr=null;paint()
+  if(!ptr.saved){snapshot();ptr.saved=true}
+  if(ptr.mode)cross(i,way)
+  else erase(i)
+}
+// Follow the finger, but forgive drifting out of the row it is sweeping.
+function follow([x,y]){
+  const c=ptr.prev%n,r=Math.floor(ptr.prev/n)
+  const slackX=ptr.axis==='y'?.32:.1,slackY=ptr.axis==='x'?.32:.1
+  const pick=(v,k,slack)=>v<k-slack||v>k+1+slack?Math.max(0,Math.min(n-1,Math.floor(v))):k
+  const nc=pick(x,c,slackX),nr=pick(y,r,slackY)
+  if(nc===c&&nr===r)return
+  // A press close to an edge may wobble across it. That is still a tap.
+  if(!ptr.drag&&Math.hypot(x-ptr.at[0],y-ptr.at[1])<.34)return
+  const dx=nc-c,dy=nr-r,steps=Math.max(Math.abs(dx),Math.abs(dy)),way=dx>0||!dx&&dy<0?1:-1
+  if(!ptr.drag){
+    ptr.drag=true
+    clearTimeout(ptr.timer);fx.release()
+    lastTap=null;clearTimeout(pending)
+    if(ptr.toy)letGoOfCat()
+    else if(ptr.candidate){lockRed(ptr.i);if(!lost)render()}
+    else if(ptr.had&&!ptr.mode)sweep(ptr.i,way)
+    if(lost)return
+  }
+  ptr.axis=dx&&dy?null:dx?'x':'y'
+  for(let k=1;k<=steps&&!lost;k++){
+    const j=r*n+c+Math.round(dx*k/steps)+n*Math.round(dy*k/steps)
+    if(ptr.toy)play(j,way)
+    else sweep(j,way)
+  }
+  if(lost)return
+  ptr.prev=nr*n+nc
+  board.focus(ptr.prev,ptr.prev)
+}
+function letGoOfCat(){
+  clearInterval(ptr.beat);board.pet(-1)
+  if(ptr.purring){purr('hand',false);buzz(0);ptr.purring=false}
+}
+root.onpointermove=e=>{
+  if(!ptr){if(e.pointerType==='mouse')board.focus(cell(locate(e)),-1);return}
+  if(ptr.id!==e.pointerId)return
+  const at=locate(e)
+  board.look(at[0]/n,at[1]/n)
+  if(ptr.done||ptr.pet&&!ptr.toy)return
+  const trail=e.getCoalescedEvents?.()||[]
+  for(const step of trail.length?trail:[e]){
+    if(lost||!ptr)return
+    follow(locate(step))
+  }
+}
+root.onpointerleave=()=>{if(!ptr)board.focus(-1,-1)}
+root.onpointercancel=()=>{
+  if(!ptr)return
+  letGo();maybe=-1;paint()
+}
+root.onpointerup=e=>{
+  if(!ptr||e.pointerId!==ptr.id)return
+  const {i,drag,done,pet,toy,flower,had,candidate}=ptr
+  letGo()
+  if(e.pointerType!=='mouse')setTimeout(()=>{if(!ptr)board.look()},900)
+  if(pet||toy||flower&&!drag)return
+  if(!drag&&!done){
+    if(!had)lastTap={i,candidate}
+    else if(game.red[i]){
+      board.pop(i,.12);audio.guess(pan(i))
+      message(t('猫咪就在这里，双击或长按抱出来','The cat is right here. Double-tap or hold'),true)
+      lastTap={i}
+    }else{
+      snapshot();erase(i);lastTap={i,erased:true}
+    }
+    pending=setTimeout(commitTap,candidate?650:480)
+  }
+  paint()
 }
 root.onkeydown=e=>{
   const moves={ArrowRight:1,ArrowLeft:-1,ArrowUp:-n,ArrowDown:n}
@@ -320,68 +588,65 @@ root.onkeydown=e=>{
   else if(e.key==='Enter')place(focus)
   else if(e.key===' '&&a[focus]!==2){
     if(game.red[focus])return
-    if(answer(focus))lockRed(focus)
-    else{snapshot();a[focus]=1-a[focus];feedback(focus)}
-    paint()
+    if(answer(focus)){lockRed(focus);if(!lost)paint()}
+    else if(open.has(focus)){board.twirl(focus);audio.touch(pan(focus))}
+    else{snapshot();if(a[focus])erase(focus);else cross(focus,0);paint()}
   }
   else return
   e.preventDefault();board.focus(focus,-1)
 }
+
 function show(title,html,action,fn){
   commitTap()
-  if(lost)return
   dismiss()
-  $('h2').textContent=title
+  $('dialog h2').textContent=title
   $('article').innerHTML=html+(action?'<button class="go">'+action+'</button>':'')
-  if(action)$('.go').onclick=fn
+  if(action)$('article .go').onclick=fn
   modal.showModal()
 }
-function victory(){
-  const gold=Object.keys(game.gold).length
-  const end=Object.values(save.games).filter(g=>g.best!=null).length===100
-  const order=ordered, pos=number(index)
-  const next=[...order.slice(pos),...order.slice(0,pos-1)].find(id=>save.games[id]?.best==null)??order[pos]??-1
-  show(end?t('百关全通！','All 100 complete!'):t('猫咪到齐啦！','All cats found!'),
-    '<img class="win" src="cover.webp" alt=""><p>'+$('#level').textContent+' · '+clock(game.time)+' · '+t('最佳 ','Best ')+clock(game.best)+'</p><p class="earned">✦ '+t('本局金叉','Gold crosses')+' × '+gold+'</p>',
-    next<0?t('选关','Levels'):t('下一关','Next level'),()=>next<0?list():enter(next,save.games[next]?.best!=null))
+// Finished levels show their own colors, so the list grows into a big quilt.
+function patch(canvas,grid){
+  const size=canvas.width=canvas.height=grid.length,ctx=canvas.getContext('2d')
+  grid.flat().forEach((color,i)=>{
+    ctx.fillStyle='#'+colors[color].toString(16).padStart(6,'0')
+    ctx.fillRect(i%size,Math.floor(i/size),1,1)
+  })
 }
 function list(){
-  const ids=ordered
-  const count=Object.values(save.games).filter(g=>g.best!=null).length
-  const buttons=ids.map((id,i)=>{
-    const classes=[save.games[id]?.best!=null?'done':'',index===id?'current':''].join(' ')
-    const title=difficulty(id)+' · '+puzzles[id].grid.length+'×'+puzzles[id].grid.length
-    return '<button title="'+title+'" class="'+classes+'">'+(i+1)+'</button>'
+  const finished=id=>save.games[id]?.best!=null,count=ordered.filter(finished).length
+  const buttons=ordered.map((id,i)=>{
+    const size=puzzles[id].grid.length
+    const classes=[finished(id)?'done':save.games[id]?.peak?'begun':'',index===id?'current':''].join(' ')
+    return '<button title="'+difficulty(id)+' · '+size+'×'+size+'" class="'+classes+'">'+(finished(id)?'<canvas></canvas>':'')+'<span>'+(i+1)+'</span></button>'
   })
   const rows=Array.from({length:5},(_,j)=>{
-    const title=difficulty(ids[j*20])
-    return '<h3>'+title+'</h3><div class="list">'+buttons.slice(j*20,j*20+20).join('')+'</div>'
+    const ids=ordered.slice(j*20,j*20+20)
+    return '<h3>'+difficulty(ids[0])+'<small>'+ids.filter(finished).length+' / 20</small></h3><div class="list">'+buttons.slice(j*20,j*20+20).join('')+'</div>'
   })
-  show(t('选择关卡','Levels')+' · '+count+'/100',
-    rows.join(''))
-  if(lost)return
-  document.querySelectorAll('.list button').forEach((b,i)=>b.onclick=()=>{
-    const id=ids[i]
-    enter(id,save.games[id]?.cells?.filter(x=>x===2).length===puzzles[id].grid.length)
+  show(t('百块拼布','A hundred quilts')+' · '+count+'/100',rows.join(''))
+  document.querySelectorAll('.list button').forEach((button,i)=>{
+    const id=ordered[i],canvas=button.querySelector('canvas')
+    if(canvas)patch(canvas,puzzles[id].grid)
+    button.onclick=()=>enter(id,save.games[id]?.cells?.filter(x=>x===2).length===puzzles[id].grid.length)
   })
   $('.current').scrollIntoView({block:'nearest'})
 }
 $('#levels').onclick=list
 $('#lang').onclick=()=>{save.zh=!save.zh;labels();persist()}
 $('#help').onclick=()=>show(t('怎么玩？','How to play'),t(
-  '<p>每行、每列、每种颜色各藏着一只猫。猫咪互不相邻，斜角也要隔开。</p><p>单击格子画 ×，再点一次擦除。按住滑动可以连续标记。双击找猫，浅色猫咪是已知线索。每只猫的横排、竖排和周围一圈各有一种完成音。</p><p>绿叉是直接排除，先亲手标出排除项，再用绿叉或金叉推理，才能拿到新的金叉。每格每局奖励一次。棕叉是推测。例如某种颜色的猫只能在一列时，这列里的其他颜色就可以打金叉。</p><p>红叉表示误标了猫咪，双击可找到它。第二个红叉结束本局，重来会清空红叉。</p>',
-  '<p>Find one cat in each row, column and color. Cats never touch, even diagonally.</p><p>Tap to mark or erase an ×. Drag across cells to mark several. Double-tap or right-click to find a cat. Cream cats are clues. Finish marking a cat’s row, column or neighbors for three distinct sounds.</p><p>Green marks follow from known cats. Brown marks are guesses. Mark your exclusions first. Only visible green and gold marks narrow down the possibilities for new gold marks. For example, if one color is confined to a column, you can rule out other colors in that column.</p><p> A red mark means you crossed out a cat. Double-tap to reveal it. A second red mark ends the round. Restart to clear all marks.</p>'),t('明白了','Got it'),()=>modal.close())
+  '<p>每行、每列、每种颜色各藏着一只猫。猫咪之间要隔开，斜角也算相邻。</p><p>单击格子打叉，再点一次擦掉，按住滑动可以连着打。双击或长按就能抱出猫咪。奶油色的猫是已知线索。</p><p><b>绿叉</b>由找到的猫直接排除。<b>金叉</b>来自你自己的推理：先亲手标出排除项，再用绿叉和金叉往下推。<b>棕叉</b>是猜测，猜对了会自己变绿。</p><p>一只猫的整行、整列、身边一圈或整块颜色都标好，就会开花，金叉会开成金花。每 8 次好操作，猫咪呼噜一次。猫咪可以随时摸。</p><p><b>红叉</b>说明那格藏着猫，双击抱出来就好。一局里出现两个红叉，就重新铺这块拼布。</p>',
+  '<p>One cat hides in each row, column and color. Cats never touch, even diagonally.</p><p>Tap to cross a square out, tap again to erase, drag to cross out several. Double-tap or hold to pick up a cat. Cream cats are clues.</p><p><b>Green</b> crosses follow from cats you know. <b>Gold</b> ones come from your own reasoning: mark the exclusions first, then build on green and gold. <b>Brown</b> ones are guesses, and turn green when they prove right.</p><p>Finish a cat’s row, column, surroundings or patch and it blooms. Gold crosses become golden flowers. Every 8 good moves earn a purr. Pet the cats whenever you like.</p><p>A <b>red</b> cross means a cat is hiding there. Double-tap to pick it up. Two red crosses in one round, and the quilt starts over.</p>'),t('开始吧','Let’s play'),()=>modal.close())
 $('#undo').onclick=()=>{
-  if(!history.length||won||ptr)return
+  if(!history.length||won||lost||ptr)return
   dismiss()
-  play("pop",.78)
   commitTap()
-  if(lost)return
+  if(lost||!history.length)return
   const prev=history.pop()
-  prev.forEach((v,i)=>{if(v!==a[i])board.pop(i,false)})
+  audio.erase(0)
+  prev.forEach((v,i)=>{if(v!==a[i])board.pop(i,.12)})
   a=game.cells=prev;restoreRed();paint()
 }
-$('#reset').onclick=()=>show(t('重新开始？','Start over?'),t('清空本局所有标记和用时，包括红叉。','Reset the timer and clear all marks, including red ones.'),t('重来','Reset'),()=>enter(index,true))
+$('#reset').onclick=()=>show(t('重新铺一块？','Lay it out again?'),'<p>'+t('这一局的标记都会清空，红叉也一起清掉。','All marks in this round are cleared, red ones too.')+'</p>',t('重来','Reset'),()=>enter(index,true))
 function dismiss(){
   if(!lesson)return
   overlay.remove()
@@ -406,10 +671,10 @@ function explain(){
   $('#hint span').textContent=stage===3?t('收起','Close'):t('继续','More')
 }
 $('#hint').onclick=()=>{
-  if(lost||ptr)return
-  if(won){clearTimeout(finish);victory();return}
+  if(lost||won||ptr)return
   commitTap()
   if(lost)return
+  audio.click()
   if(lesson){
     if(stage===3)dismiss()
     else{stage++;explain()}
@@ -428,9 +693,30 @@ $('#hint').onclick=()=>{
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape')dismiss()})
 $('#close').onclick=()=>modal.close()
-modal.oncancel=e=>{if(lost)e.preventDefault()}
 modal.onclose=()=>{startTime=performance.now()}
-document.onvisibilitychange=()=>{startTime=performance.now();persist()}
+
+// After a while without input the scenery and the cats settle down too.
+let quiet,stirred=-Infinity
+function stir(){
+  const now=performance.now()
+  if(now-stirred<900)return
+  stirred=now
+  clearTimeout(quiet)
+  document.documentElement.classList.remove('still')
+  if(!lost)board.stir()
+  quiet=setTimeout(()=>document.documentElement.classList.add('still'),75000)
+}
+for(const event of ['pointerdown','pointermove','keydown','wheel'])document.addEventListener(event,stir,{passive:true})
+// Cats watch the mouse wherever it goes.
+document.addEventListener('pointermove',e=>{
+  if(ptr||e.pointerType!=='mouse')return
+  const at=locate(e)
+  board.look(at[0]/n,at[1]/n)
+},{passive:true})
+document.documentElement.addEventListener('pointerleave',()=>board.look())
+document.addEventListener('visibilitychange',()=>{startTime=performance.now();persist()})
 window.onpagehide=persist
-enter(save.index??ordered[0])
-setInterval(tick,500)
+enter(puzzles[save.index]?save.index:ordered[0],false,true)
+stir()
+setInterval(tick,1000)
+;(window.requestIdleCallback||(f=>setTimeout(f,500)))(()=>audio.prepare(),{timeout:1500})

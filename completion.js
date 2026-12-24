@@ -1,26 +1,39 @@
-// Only revealed cats count. Each group is rewarded once per cat per run.
-export function complete(cells,n,earned){
-  const cues=[]
-  cells.forEach((state,i)=>{
+// Everything a cat rules out: its row, its column, the squares it touches and
+// the rest of its patch.
+export function groups(grid,cat){
+  const n=grid.length,r=Math.floor(cat/n),c=cat%n
+  const found={row:[],column:[],ring:[],patch:[]}
+  grid.flat().forEach((color,i)=>{
+    if(i===cat)return
+    const y=Math.floor(i/n),x=i%n
+    if(y===r)found.row.push(i)
+    if(x===c)found.column.push(i)
+    if(Math.abs(y-r)<2&&Math.abs(x-c)<2)found.ring.push(i)
+    if(color===grid[r][c])found.patch.push(i)
+  })
+  return found
+}
+// Only revealed cats count. Each group is rewarded once per cat per round.
+export function complete(cells,grid,earned){
+  const done=[]
+  cells.forEach((state,cat)=>{
     if(state!==2)return
-    const r=Math.floor(i/n),c=i%n
-    const groups={row:[],column:[],ring:[]}
-    for(let j=0;j<n;j++){
-      if(j!==c)groups.row.push(r*n+j)
-      if(j!==r)groups.column.push(j*n+c)
-    }
-    for(let y=Math.max(0,r-1);y<=Math.min(n-1,r+1);y++){
-      for(let x=Math.max(0,c-1);x<=Math.min(n-1,c+1);x++){
-        if(y!==r||x!==c)groups.ring.push(y*n+x)
-      }
-    }
-    for(const [name,indices] of Object.entries(groups)){
-      const key=i+':'+name
-      if(!earned[key]&&indices.every(j=>cells[j]===1)){
-        earned[key]=true
-        cues.push(name)
-      }
+    for(const [name,list] of Object.entries(groups(grid,cat))){
+      const key=cat+':'+name
+      if(earned[key]||!list.length||!list.every(i=>cells[i]===1))continue
+      earned[key]=true
+      done.push({name,cat,cells:list})
     }
   })
-  return cues
+  return done
+}
+// Finished groups bloom. Undoing a cat or a mark folds its flowers up again.
+export function blooming(cells,grid,earned){
+  const open=new Set()
+  for(const key in earned){
+    const [cat,name]=key.split(':')
+    if(cells[cat]!==2)continue
+    for(const i of groups(grid,+cat)[name])if(cells[i]===1)open.add(i)
+  }
+  return open
 }

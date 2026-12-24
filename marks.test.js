@@ -45,13 +45,35 @@ assert.equal(marks(g,board,{})[18],ink.gold)
 board[33]=0
 assert.equal(marks(g,board,{})[18],ink.pencil)
 
-import {complete} from './completion.js'
+import {complete,groups,blooming} from './completion.js'
+const names=list=>list.map(v=>v.name)
 for(const i of [0,2,12]){
+  // Every square is its own patch here, so only the three lines can finish.
+  const lone=Array.from({length:5},(_,r)=>Array.from({length:5},(_,c)=>r*5+c))
   const a=Array(25).fill(1),earned={}
   a[i]=2
   a[i+1]=0
-  assert.deepEqual(complete(a,5,earned),['column'])
+  assert.deepEqual(names(complete(a,lone,earned)),['column'])
   a[i+1]=1
-  assert.deepEqual(complete(a,5,earned),['row','ring'])
-  assert.deepEqual(complete(a,5,earned),[])
+  assert.deepEqual(names(complete(a,lone,earned)),['row','ring'])
+  assert.deepEqual(complete(a,lone,earned),[])
+  assert(!earned[i+':patch'])
+}
+for(const {grid,cats} of levels){
+  const n=grid.length,flat=grid.flat(),where=cats.map((c,r)=>r*n+c)
+  const a=flat.map((_,i)=>where.includes(i)?2:1),earned={}
+  const done=complete(a,grid,earned)
+  // A finished group never contains another cat, so blooming is always safe.
+  for(const {name,cat,cells} of done){
+    assert(cells.every(i=>!where.includes(i)))
+    assert.deepEqual(cells,groups(grid,cat)[name])
+  }
+  assert.equal(done.filter(v=>v.name==='patch').length,cats.filter((_,r)=>flat.filter(k=>k===flat[where[r]]).length>1).length)
+  assert.equal(blooming(a,grid,earned).size,n*n-n)
+  // A lone cat opens exactly its own groups, and undoing it folds them up.
+  const cat=where[0],own=groups(grid,cat),alone=a.map((v,i)=>v===2&&i!==cat?0:v),mine={}
+  complete(alone,grid,mine)
+  assert.deepEqual([...blooming(alone,grid,mine)].sort((x,y)=>x-y),[...new Set(Object.values(own).flat())].sort((x,y)=>x-y))
+  alone[cat]=0
+  assert.equal(blooming(alone,grid,mine).size,0)
 }
