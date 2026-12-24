@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 // Runs the clock against pretend screens, with callbacks and timers that come a
 // little late, as they do on a real phone.
-let time=0,events=[],seed=7
+let time=0,events=[],seed=7,drowsy=0
 const late=ms=>(seed=seed*16807%2147483647)/2147483647*ms
 const at=(when,fn)=>{events.push({when,fn});events.sort((a,b)=>a.when-b.when)}
 Object.defineProperty(globalThis,'performance',{value:{now:()=>time},configurable:true})
-globalThis.setTimeout=(fn,ms)=>at(time+Math.max(1,ms)+late(1),fn)
+globalThis.setTimeout=(fn,ms)=>at(time+Math.max(1,ms)+late(1)+(late(1)<drowsy?late(80):0),fn)
 let refresh=16.7,asked=0
 globalThis.requestAnimationFrame=fn=>{
   asked++
@@ -14,16 +14,27 @@ globalThis.requestAnimationFrame=fn=>{
 }
 function until(end){while(events.length&&events[0].when<end){const {when,fn}=events.shift();time=when;fn()}}
 const {run,tween}=await import('./clock.js')
-for(const [hz,want] of [[60,60],[120,60],[90,45],[144,72],[165,55],[240,60]]){
+// The last number is for slow motions, which skip the odd beats.
+for(const [hz,want,slow] of [[60,60,30],[120,60,30],[90,45,45],[144,72,36],[165,55,27.5],[240,60,30],[30,30,30],[40,40,40]]){
   refresh=1000/hz
-  let beats=0,on=true
-  run(()=>{beats++;return on})
-  until(time+500);beats=asked=0
+  let beats=0,even=0,on=true
+  run((_,beat)=>{beats++;even+=beat%2===0;return on})
+  until(time+500);beats=even=asked=0
   until(time+2000)
   assert(Math.abs(beats/2-want)<=want*.05,hz+' Hz: '+beats/2+' beats a second')
+  assert(Math.abs(even/2-slow)<=slow*.05,hz+' Hz: '+even/2+' slow beats a second')
   assert(asked<=beats*1.05,hz+' Hz: '+asked+' frames asked for '+beats+' beats')
   on=false;until(time+200);asked=0;until(time+500)
   assert.equal(asked,0,'the clock keeps running with nothing to do')
+}
+// Where timers are often late, the clock must rely on them less.
+for(const hz of [90,120,180]){
+  refresh=1000/hz;drowsy=.6
+  let beats=0,on=true
+  run(()=>{beats++;return on})
+  until(time+3000);beats=0;until(time+10000)
+  assert(beats/10>(hz===90?43:57),hz+' Hz with late timers: '+beats/10+' beats a second')
+  on=false;drowsy=0;until(time+200)
 }
 // A job that asks for more while it runs must not be lost or doubled.
 let left=5,calls=0
