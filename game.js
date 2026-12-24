@@ -1,4 +1,4 @@
-import {marks} from './marks.js'
+import {marks,ink} from './marks.js'
 import {effects} from './audio.js'
 import puzzles from './levels.json'
 import {makeBoard, reduce} from './render.js'
@@ -84,7 +84,7 @@ function snapshot(){
   if(history.length===150)history.shift()
   history.push(a.slice())
 }
-function burst(i,total){
+function burst(i,total,gold=false){
   if(reduce)return
   const box=root.getBoundingClientRect(),size=box.width/n
   const x=i<0?box.left+box.width/2:box.left+(i%n+.5)*size
@@ -92,7 +92,7 @@ function burst(i,total){
   for(let k=0;k<total;k++){
     const el=document.createElement('span'),theta=2*Math.PI*k/total
     el.className='fx';el.textContent=['✦','●','★','✧'][k%4]
-    el.style.cssText='left:'+x+'px;top:'+y+'px;color:'+['#ffb412','#fff','#ff7e60','#7e60df'][k%4]
+    el.style.cssText='left:'+x+'px;top:'+y+'px;color:'+(gold?['#ffc11c','#fffad2','#ff9300','#fff']:['#ffb412','#fff','#ff7e60','#7e60df'])[k%4]
     document.body.append(el)
     const d=(i<0?box.width*.8:size)*(.6+Math.random()*.6)
     const dx=Math.cos(theta)*d,dy=Math.sin(theta)*d
@@ -131,6 +131,7 @@ function locate(e){
 let pending
 function commitTap(){
   clearTimeout(pending)
+  if(lastTap?.reward)feedback(lastTap.i)
   if(lastTap?.candidate){
     lockRed(lastTap.i)
     paint()
@@ -144,14 +145,34 @@ function lockRed(i){
   board.pop(i,false)
   message(t('红叉处有猫，双击找到它！','A cat is here! Double-tap the red ×.'))
 }
+let lastGold=-Infinity
+function feedback(i,drag=false){
+  const color=marks(p.grid,a,game.red)[i]
+  if(color===ink.gold){
+    const now=performance.now()
+    if(now-lastGold>180){
+      play('gold',1,3.2)
+      burst(i,8,true)
+      lastGold=now
+    }
+    board.pop(i,true)
+  }else{
+    play('pop',!color ? .8 : color===ink.green ? 1.4 : 1+Math.random()*.14,drag?.64:.95)
+    board.pop(i,false)
+  }
+}
 function mark(i){
   if(!ptr||i<0||a[i]===2||game.red[i]||a[i]===ptr.mode)return
   if(ptr.mode&&answer(i)){
     lockRed(i);render();return
   }
   if(!ptr.saved){snapshot();ptr.saved=true}
-  play("pop",ptr.mode?1+Math.random()*.14:.8,ptr.drag?.64:.95)
-  a[i]=ptr.mode;board.pop(i,false);render()
+  a[i]=ptr.mode
+  if(!ptr.drag&&marks(p.grid,a,game.red)[i]===ink.gold){
+    ptr.reward=true
+    board.pop(i,false)
+  }else feedback(i,ptr.drag)
+  render()
 }
 root.oncontextmenu=e=>e.preventDefault()
 root.onpointerdown=e=>{
@@ -191,7 +212,7 @@ root.onpointerup=e=>{
       const before=a[i],candidate=answer(i)&&!game.red[i]
       if(candidate){a[i]=1;board.pop(i,false)}
       else mark(i)
-      lastTap={i,before,saved:ptr.saved,candidate}
+      lastTap={i,before,saved:ptr.saved,candidate,reward:ptr.reward}
       pending=setTimeout(commitTap,380)
     }
   }
@@ -236,8 +257,8 @@ function list(){
 $('#levels').onclick=list
 $('#lang').onclick=()=>{save.zh=!save.zh;labels();persist()}
 $('#help').onclick=()=>show(t('怎么玩？','How to play'),t(
-  '<p>每行、每列、每种颜色各藏着一只猫。猫咪互不相邻，斜角也要隔开。</p><p>单击格子画 ×，再点一次擦除。按住滑动可以连续标记。双击找猫，浅色猫咪是已知线索。</p><p>绿叉表示已知猫咪能直接排除的位置，棕叉是你的推测。红叉表示误标了猫咪，双击可找到它，红叉会永久留在角落。</p>',
-  '<p>Find one cat in each row, column and color. Cats never touch, even diagonally.</p><p>Tap to mark or erase an ×. Drag across cells to mark several. Double-tap or right-click to find a cat. Cream cats are clues.</p><p>Green marks follow from known cats. Brown marks are guesses. A red mark means you crossed out a cat. Double-tap to reveal it. The red mark stays in the corner.</p>'),t('明白了','Got it'),()=>modal.close())
+  '<p>每行、每列、每种颜色各藏着一只猫。猫咪互不相邻，斜角也要隔开。</p><p>单击格子画 ×，再点一次擦除。按住滑动可以连续标记。双击找猫，浅色猫咪是已知线索。</p><p>绿叉是直接排除，金叉是间接推理，棕叉是推测。例如某种颜色的猫只能在一列时，这列里的其他颜色就可以打金叉。</p><p>红叉表示误标了猫咪，双击可找到它，红叉会永久留在角落。</p>',
+  '<p>Find one cat in each row, column and color. Cats never touch, even diagonally.</p><p>Tap to mark or erase an ×. Drag across cells to mark several. Double-tap or right-click to find a cat. Cream cats are clues.</p><p>Green marks follow from known cats. Brown marks are guesses. Gold marks reward deductions. For example, if one color is confined to a column, you can rule out other colors in that column.</p><p> A red mark means you crossed out a cat. Double-tap to reveal it. The red mark stays in the corner.</p>'),t('明白了','Got it'),()=>modal.close())
 $('#undo').onclick=()=>{
   if(!history.length||won||ptr)return
   play("pop",.78)

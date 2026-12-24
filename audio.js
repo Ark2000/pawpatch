@@ -1,3 +1,4 @@
+import gold from './sfx/gold.wav'
 import pop from './sfx/pop.wav'
 import cat from './sfx/cat.wav'
 import miss from './sfx/miss.wav'
@@ -12,7 +13,7 @@ export function effects(settings){
     if(!ctx){
       try{ctx=new Context({latencyHint:'interactive'})}catch{return}
       clips={}
-      for(const [key,data] of Object.entries({pop,cat,miss,win})){
+      for(const [key,data] of Object.entries({pop,cat,miss,win,gold})){
         clips[key]=ctx.decodeAudioData(data.slice().buffer).catch(()=>null)
       }
     }

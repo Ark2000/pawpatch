@@ -62,7 +62,7 @@ export function makeBoard(root){
   }
   const pads=mesh(new RoundedBoxGeometry(.976,.976,.33,2,.133),121)
   const xmark=mesh(cross(),121)
-  const badge=mesh(new T.CircleGeometry(.305,24),121,0xfffdf2)
+  const badge=mesh(new T.CircleGeometry(.305,24),121)
   const shade=mesh(new T.CircleGeometry(.386,20).scale(1,.89,1),11,0x67462e)
   shade.material.transparent=true
   shade.material.opacity=.29
@@ -99,7 +99,10 @@ export function makeBoard(root){
         const small=states[i]===2
         const size=small?.51:1+lift*1.55
         const mx=x+(small?.31:0),my=y+bump*.36+(small?.31:0),mz=(small?1:.35)+bump
-        if(marks[i]!==ink.pencil)put(badge,mx,my,mz-.045,size,size,1)
+        if(marks[i]!==ink.pencil){
+          badge.setColorAt(badge.count,tint.setHex(marks[i]===ink.gold?0x623b16:0xfffdf2))
+          put(badge,mx,my,mz-.045,size,size,1)
+        }
         xmark.setColorAt(xmark.count,tint.setHex(marks[i]))
         put(xmark,mx,my,mz,size,size,1,0,lift)
       }
@@ -110,6 +113,7 @@ export function makeBoard(root){
       }
     }
     for(const m of meshes)m.instanceMatrix.needsUpdate=true
+    if(badge.count)badge.instanceColor.needsUpdate=true
     if(xmark.count)xmark.instanceColor.needsUpdate=true
     pads.instanceColor.needsUpdate=true
     renderer.render(scene,camera)
@@ -163,7 +167,7 @@ function flat(canvas){
       ctx.translate(x+u*(a[i]===2?.81:.5),y+u*(a[i]===2?.19:.5))
       if(a[i]===2)ctx.scale(.54,.54)
       if(marks[i]!==ink.pencil){
-        ctx.fillStyle='#fffdf2';ctx.beginPath();ctx.arc(0,0,u*.31,0,Math.PI*2);ctx.fill()
+        ctx.fillStyle=marks[i]===ink.gold?'#623b16':'#fffdf2';ctx.beginPath();ctx.arc(0,0,u*.31,0,Math.PI*2);ctx.fill()
       }
       ctx.fillStyle='#'+marks[i].toString(16).padStart(6,'0')
       ctx.fillText('×',0,0)
