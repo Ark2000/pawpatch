@@ -1,0 +1,197 @@
+import puzzles from './levels.json'
+import {makeBoard, reduce} from './render.js'
+const $=q=>document.querySelector(q),root=$('#board'),board=makeBoard(root)
+const modal=$('dialog'),key='pawpatch.v1'
+let save={}
+try{save=JSON.parse(localStorage.getItem(key))||{}}catch{}
+save.games??={}
+save.zh??=navigator.language.startsWith('zh')
+const t=(zh,en)=>save.zh?zh:en
+let index,p,n,a,pins,game,startTime,history=[],won=false,notice,finish,ptr,lastTap,focus=-1
+function persist(){
+  try{localStorage.setItem(key,JSON.stringify(save))}catch{}
+}
+const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
+function tick(){
+  const now=performance.now()
+  if(!won&&!modal.open&&!document.hidden)game.time+=(now-startTime)/1000
+  startTime=now
+  $('#timer').textContent=clock(game.time)
+}
+function enter(i,replay=false){
+  clearTimeout(finish)
+  modal.close()
+  index=save.index=i;p=puzzles[i];n=p.grid.length
+  pins=Array.from({length:n*n},(_,j)=>p.given.includes(Math.floor(j/n))&&p.cats[Math.floor(j/n)]===j%n)
+  game=save.games[i]??={}
+  if(replay||!game.cells){game.cells=pins.map(v=>v?2:0);game.time=0}
+  a=game.cells;history=[];lastTap=ptr=null;focus=-1;won=false
+  startTime=performance.now()
+  board.reset(p.grid,pins)
+  labels();paint();tick()
+  if(a.filter(v=>v===2).length===n){won=true;victory()}
+}
+function labels(){
+  document.documentElement.lang=save.zh?'zh-CN':'en'
+  $('#rule').textContent=t('每行、每列、每种颜色各一只猫，斜角也不能相邻','One cat per row, column and color. No touching, even diagonally.')
+  $('#lang').textContent=t('EN','中文')
+  $('#level').textContent=t('第 '+(index+1)+' 关','Level '+(index+1))
+  $('#undo span').textContent=t('撤销','Undo')
+  $('#reset span').textContent=t('重来','Reset')
+  $('#hint span').textContent=t('提示','Hint')
+  $('#help').ariaLabel=t('玩法说明','How to play')
+  $('#close').ariaLabel=t('关闭','Close')
+  message()
+}
+function message(text){
+  clearTimeout(notice)
+  $('#note').textContent=text||t('单击或滑动排除 · 双击放猫','Tap or drag to mark · Double-tap for a cat')
+  if(text)notice=setTimeout(()=>message(),2500)
+}
+function paint(){
+  const count=a.filter(v=>v===2).length
+  $('#score').textContent=count+' / '+n
+  $('#undo').disabled=won||!history.length
+  board.paint(a);persist()
+}
+function snapshot(){
+  if(history.length===150)history.shift()
+  history.push(a.slice())
+}
+function burst(i,total){
+  if(reduce)return
+  const box=root.getBoundingClientRect(),size=box.width/n
+  const x=i<0?box.left+box.width/2:box.left+(i%n+.5)*size
+  const y=i<0?box.top+box.width/2:box.top+(Math.floor(i/n)+.5)*size
+  for(let k=0;k<total;k++){
+    const el=document.createElement('span'),theta=2*Math.PI*k/total
+    el.className='fx';el.textContent=['✦','●','★','✧'][k%4]
+    el.style.cssText='left:'+x+'px;top:'+y+'px;color:'+['#ffb412','#fff','#ff7e60','#7e60df'][k%4]
+    document.body.append(el)
+    const d=(i<0?box.width*.8:size)*(.6+Math.random()*.6)
+    const dx=Math.cos(theta)*d,dy=Math.sin(theta)*d
+    el.animate([{transform:'translate(-50%,-50%) scale(.3)'},{transform:'translate('+dx*.75+'px,'+(dy*.75-28)+'px) scale(1.1) rotate(100deg)',offset:.55},{transform:'translate('+dx+'px,'+(dy+15)+'px) scale(0) rotate(210deg)'}],{duration:i<0?1100:520,easing:'ease-out'}).onfinish=()=>el.remove()
+  }
+}
+const answer=i=>p.cats[Math.floor(i/n)]===i%n
+function place(i){
+  if(won||i<0||a[i]===2)return
+  if(!answer(i)){
+    board.pop(i,false)
+    if(!reduce)root.animate([0,-6,5,-3,2,0].map(x=>({transform:'translateX('+x+'px)'})),{duration:260})
+    message(t('这里没有猫咪，再看看其他格子','No kitty here. Try another square.'))
+    if(a[i]!==1){snapshot();a[i]=1;paint()}
+    return
+  }
+  snapshot();a[i]=2
+  board.pop(i,true);burst(i,10)
+  if(!reduce)$('#score').animate([{transform:'scale(1)'},{transform:'scale(1.45) rotate(6deg)'},{transform:'scale(1)'}],300)
+  if(a.filter(v=>v===2).length===n){
+    tick();won=true;game.best=Math.min(game.best??Infinity,game.time)
+    burst(-1,54)
+    finish=setTimeout(victory,reduce?0:840)
+  }
+  paint()
+}
+function locate(e){
+  const b=root.getBoundingClientRect()
+  const x=Math.floor((e.clientX-b.left)*n/b.width),y=Math.floor((e.clientY-b.top)*n/b.height)
+  return x<0||x>=n||y<0||y>=n?-1:y*n+x
+}
+function mark(i){
+  if(!ptr||i<0||a[i]===2||a[i]===ptr.mode)return
+  if(!ptr.saved){snapshot();ptr.saved=true}
+  a[i]=ptr.mode;board.pop(i,false);board.paint(a)
+}
+root.oncontextmenu=e=>e.preventDefault()
+root.onpointerdown=e=>{
+  if(won||ptr||!e.isPrimary)return
+  const i=locate(e)
+  if(i<0)return
+  root.setPointerCapture(e.pointerId)
+  focus=i;ptr={id:e.pointerId,i,prev:i,mode:a[i]===1?0:1,right:e.button===2}
+  board.focus(i,i)
+}
+root.onpointermove=e=>{
+  const i=locate(e)
+  if(!ptr){if(e.pointerType==='mouse')board.focus(i,-1);return}
+  if(ptr.id!==e.pointerId||i<0||i===ptr.prev)return
+  ptr.drag=true;lastTap=null
+  mark(ptr.prev)
+  const dx=i%n-ptr.prev%n,dy=Math.floor(i/n)-Math.floor(ptr.prev/n)
+  const steps=Math.max(Math.abs(dx),Math.abs(dy))
+  for(let j=1;j<=steps;j++)mark(ptr.prev+Math.round(dx*j/steps)+n*Math.round(dy*j/steps))
+  ptr.prev=i;board.focus(i,i)
+}
+root.onpointerleave=()=>{if(!ptr)board.focus(-1,-1)}
+root.onpointercancel=()=>{ptr=null;board.focus(-1,-1);paint()}
+root.onpointerup=e=>{
+  if(!ptr||e.pointerId!==ptr.id)return
+  const {i,right,drag}=ptr
+  board.focus(-1,-1)
+  if(!drag&&locate(e)===i){
+    if(a[i]===2){board.pop(i,true);burst(i,6);lastTap=null}
+    else if(right||lastTap?.i===i&&performance.now()-lastTap.time<380){
+      if(!right&&lastTap.saved){a[i]=lastTap.before;history.pop()}
+      lastTap=null;place(i)
+    }else{
+      const before=a[i];mark(i)
+      lastTap={i,time:performance.now(),before,saved:ptr.saved}
+    }
+  }
+  ptr=null;paint()
+}
+root.onkeydown=e=>{
+  const moves={ArrowRight:1,ArrowLeft:-1,ArrowUp:-n,ArrowDown:n}
+  if(won||ptr)return
+  if(focus<0)focus=0
+  if(e.key in moves)focus=Math.min(n*n-1,Math.max(0,focus+moves[e.key]))
+  else if(e.key==='Enter')place(focus)
+  else if(e.key===' '&&a[focus]!==2){snapshot();a[focus]=1-a[focus];paint()}
+  else return
+  e.preventDefault();board.focus(focus,-1)
+}
+function show(title,html,action,fn){
+  lastTap=null
+  $('h2').textContent=title
+  $('article').innerHTML=html+(action?'<button class="go">'+action+'</button>':'')
+  if(action)$('.go').onclick=fn
+  modal.showModal()
+}
+function victory(){
+  const end=Object.values(save.games).filter(g=>g.best!=null).length===100
+  const next=index<99?index+1:puzzles.findIndex((_,i)=>save.games[i]?.best==null)
+  show(end?t('百关全通！','All 100 complete!'):t('猫咪到齐啦！','All cats found!'),
+    '<img class="win" src="cover.webp" alt=""><p>'+$('#level').textContent+' · '+clock(game.time)+' · '+t('最佳 ','Best ')+clock(game.best)+'</p>',
+    next<0?t('选关','Levels'):t('下一关','Next level'),()=>next<0?list():enter(next,save.games[next]?.best!=null))
+}
+function list(){
+  show(t('选择关卡','Levels')+' · '+Object.values(save.games).filter(g=>g.best!=null).length+'/100',
+    '<div class="list">'+puzzles.map((_,i)=>'<button class="'+(save.games[i]?.best!=null?'done ':'')+(index===i?'current':'')+'">'+(i+1)+'</button>').join('')+'</div>')
+  document.querySelectorAll('.list button').forEach((b,i)=>b.onclick=()=>enter(i,save.games[i]?.cells?.filter(x=>x===2).length===puzzles[i].grid.length))
+  $('.current').scrollIntoView({block:'nearest'})
+}
+$('#levels').onclick=list
+$('#lang').onclick=()=>{save.zh=!save.zh;labels();persist()}
+$('#help').onclick=()=>show(t('怎么玩？','How to play'),t(
+  '<p>每行、每列、每种颜色各藏着一只猫。猫咪互不相邻，斜角也要隔开。</p><p>单击格子画 ×，再点一次擦除。按住滑动可以连续标记。双击找猫，浅色猫咪是已知线索。</p><p>试试先找只有一个空格的颜色！</p>',
+  '<p>Find one cat in each row, column and color. Cats never touch, even diagonally.</p><p>Tap to mark or erase an ×. Drag across cells to mark several. Double-tap or right-click to find a cat. Cream cats are clues.</p><p>Start with a color that has only one possible square!</p>'),t('明白了','Got it'),()=>modal.close())
+$('#undo').onclick=()=>{
+  if(!history.length||won||ptr)return
+  lastTap=null;const prev=history.pop()
+  prev.forEach((v,i)=>{if(v!==a[i])board.pop(i,false)})
+  a=game.cells=prev;paint()
+}
+$('#reset').onclick=()=>show(t('重新开始？','Start over?'),t('本关的标记和用时会清空。','Clear this board and restart the clock.'),t('重来','Reset'),()=>enter(index,true))
+$('#hint').onclick=()=>{
+  if(won){clearTimeout(finish);victory();return}
+  lastTap=null
+  const i=a.findIndex((v,i)=>answer(i)&&v===1)
+  place(i<0?a.findIndex((v,i)=>answer(i)&&v===0):i)
+}
+$('#close').onclick=()=>modal.close()
+modal.onclose=()=>{startTime=performance.now()}
+document.onvisibilitychange=()=>{startTime=performance.now();persist()}
+window.onpagehide=persist
+enter(save.index??0)
+setInterval(tick,500)

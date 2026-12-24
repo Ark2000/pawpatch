@@ -1,0 +1,16 @@
+{
+  "name": "pawpatch",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "python verify.py",
+    "build": "esbuild game.js --bundle --minify --outfile=docs/play.js"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "esbuild": "^0.25.10",
+    "three": "^0.180.0"
+  }
+}
