@@ -16,4 +16,4 @@ The level picker groups boards by difficulty. Save keys always refer to the orig
 
 Run `npm test` to verify the solutions, markings and both hint languages. The build recomputes `difficulty.json`. The generator filters its candidate pool with the same rules, excluding boards that stall without guessing.
 
-Board sizes 5 through 11 each have their own scenery and palette. Each size has its own instrumental loop. Playback starts on load when allowed, otherwise on the first interaction. Music and sound effects have separate saved controls.
+Board sizes 5 through 11 each have their own scenery and palette. Each size has its own instrumental loop. Playback starts on load when allowed, otherwise on the first interaction. The header mixer saves separate music and effects levels (75% and 100% by default). Tap either icon to mute or restore its level.

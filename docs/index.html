@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#fdf6df">
 <meta property="og:image" content="https://ark2000.github.io/pawpatch/cover.webp">
 <title>Pawpatch · 猫猫拼布</title>
-<link rel="stylesheet" href="style.css?v=9">
-<script defer src="play.js?v=9"></script>
+<link rel="stylesheet" href="style.css?v=10">
+<script defer src="play.js?v=10"></script>
 </head>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -15,8 +15,11 @@
 <symbol id="cat" viewBox="0 0 32 32"><path fill="#ffb247" d="M4 14 5 4Q6 2 12 8Q16 7 20 8Q27 2 27 5L28 14Q36 30 16 29Q-3 30 4 14Z"/><path d="M10 16v2m12-2v2m-9 3q1 2 3 0 2 2 3 0"/></symbol>
 </svg>
 <header><strong><svg><use href="#paw"/></svg><span>Pawpatch<small id="theme"></small></span></strong>
-<button id="music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l12-3v12M9 10l12-3"/><g fill="currentColor"><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/></g><path id="slash" d="M3 3l18 18"/></svg></button>
-<button id="sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path id="silent" d="m16 9 6 6m-6 0 6-6"/></svg></button>
+<button id="mixer" popovertarget="volume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m6 0h8M3 17h9m6 0h3"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></button>
+<div id="volume" popover>
+<div><button id="music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l12-3v12M9 10l12-3"/><g fill="currentColor"><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/></g><path id="slash" d="M3 3l18 18"/></svg></button><label><span id="bgmLabel"></span><output for="bgm"></output><input type="range" min="0" max="100" id="bgm" aria-labelledby="bgmLabel"></label></div>
+<div><button id="sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path id="silent" d="m16 9 6 6m-6 0 6-6"/></svg></button><label><span id="sfxLabel"></span><output for="sfx"></output><input type="range" min="0" max="100" id="sfx" aria-labelledby="sfxLabel"></label></div>
+</div>
 <button id="lang"></button><button id="help" aria-label="Help">?</button></header>
 <div class="meadow" aria-hidden="true"><svg id="scene" viewBox="0 0 170 160"></svg><i>✿</i><i>✿</i><i>✿</i><i>✿</i></div>
 <main>

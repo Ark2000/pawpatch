@@ -8,13 +8,16 @@ import miss from './sfx/miss.wav'
 import win from './sfx/win.wav'
 
 export function effects(settings){
-  let ctx, clips, lastPop=-Infinity
+  let ctx, master, clips, lastPop=-Infinity
   const active=new Set()
   const Context=window.AudioContext||window.webkitAudioContext
-  function unlock(){
-    if(!Context||settings.muted)return
+  function unlock(force=false){
+    if(!Context||(settings.muted&&!ctx&&!force))return
     if(!ctx){
       try{ctx=new Context({latencyHint:'interactive'})}catch{return}
+      master=ctx.createGain()
+      master.connect(ctx.destination)
+      setEffectsVolume()
       clips={}
       for(const [key,data] of Object.entries({pop,cat,miss,win,gold,row,column,ring})){
         clips[key]=ctx.decodeAudioData(data.slice().buffer).catch(()=>null)
@@ -23,7 +26,7 @@ export function effects(settings){
     if(ctx.state!=='running')ctx.resume().catch(()=>{})
   }
   for(const event of ['pointerdown','touchend','keydown']){
-    document.addEventListener(event,unlock,{capture:true,passive:true})
+    document.addEventListener(event,()=>unlock(),{capture:true,passive:true})
   }
   function stop(){
     for(const source of active)source.stop()
@@ -45,10 +48,21 @@ export function effects(settings){
     source.buffer=buffer
     volume.gain.value=gain
     source.playbackRate.value=rate
-    source.connect(volume).connect(ctx.destination)
+    source.connect(volume).connect(master)
     active.add(source)
     source.onended=()=>{active.delete(source);source.disconnect();volume.disconnect()}
     source.start(ctx.currentTime+delay)
   }
-  return {play,stop}
+  function setEffectsVolume(){
+    if(master)master.gain.value=settings.sfx/100
+  }
+  // Some mobile browsers ignore HTMLMediaElement.volume.
+  function musicGain(audio){
+    unlock(true)
+    if(!ctx||!ctx.createMediaElementSource)return
+    const gain=ctx.createGain()
+    ctx.createMediaElementSource(audio).connect(gain).connect(ctx.destination)
+    return gain.gain
+  }
+  return {play,stop,setEffectsVolume,musicGain}
 }

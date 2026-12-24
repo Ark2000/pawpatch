@@ -13,8 +13,16 @@ let save={}
 try{save=JSON.parse(localStorage.getItem(key))||{}}catch{}
 save.games??={}
 save.zh??=navigator.language.startsWith('zh')
-const {play,stop}=effects(save)
+save.bgm??=75
+save.sfx??=100
+const {play,stop,setEffectsVolume,musicGain}=effects(save)
+function slider(name,enabled){
+  const input=$('#'+name)
+  input.value=enabled?save[name]:0
+  $('output[for="'+name+'"]').value=input.value+'%'
+}
 function soundLabel(){
+  slider('sfx',!save.muted)
   const button=$('#sound')
   button.setAttribute('aria-pressed',String(!save.muted))
   button.ariaLabel=t('音效','Sound effects')
@@ -28,7 +36,21 @@ $('#sound').onclick=()=>{
   else play('pop')
 }
 const t=(zh,en)=>save.zh?zh:en
-const musicTheme=musicControl($('#music'),save,persist,t)
+const {musicTheme,sync}=musicControl($('#music'),save,persist,t,musicGain,slider)
+$('#bgm').oninput=e=>{
+  const value=e.target.valueAsNumber
+  if(value)save.bgm=value
+  save.music=value>0
+  sync();persist()
+}
+$('#sfx').oninput=e=>{
+  const value=e.target.valueAsNumber
+  if(value)save.sfx=value
+  save.muted=!value
+  if(save.muted)stop()
+  setEffectsVolume();soundLabel();persist()
+}
+$('#sfx').onchange=()=>play('pop')
 const ordered=ratings.map(r=>r.id)
 const number=id=>ordered.indexOf(id)+1
 function difficulty(id){
@@ -79,6 +101,9 @@ function enter(i,replay=false){
 function labels(){
   dismiss()
   theme(n,t)
+  $('#mixer').title=$('#mixer').ariaLabel=t('调节音量','Volume')
+  $('#bgmLabel').textContent=t('背景音乐','Music')
+  $('#sfxLabel').textContent=t('音效','Sound effects')
   musicTheme(n)
   soundLabel()
   document.documentElement.lang=save.zh?'zh-CN':'en'
@@ -233,6 +258,7 @@ function mark(i){
 }
 root.oncontextmenu=e=>e.preventDefault()
 root.onpointerdown=e=>{
+  if(document.querySelector("#volume:popover-open"))return
   if(lost||won||ptr||!e.isPrimary)return
   const i=locate(e)
   if(i<0)return
