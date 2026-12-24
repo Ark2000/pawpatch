@@ -32,3 +32,26 @@ cells[0]=0
 assert.equal(marks(grid,cells,{4:true},earned)[0],0)
 cells[0]=1
 assert.equal(marks(grid,cells,{4:true},earned)[0],ink.gold)
+
+// Level 25: the bottom red square must be explicitly crossed out first.
+const g=levels[24].grid
+const board=Array(49).fill(0)
+board[28]=2
+board[18]=1
+assert.equal(marks(g,board,{})[18],ink.pencil)
+board[33]=1
+assert.equal(marks(g,board,{})[33],ink.green)
+assert.equal(marks(g,board,{})[18],ink.gold)
+board[33]=0
+assert.equal(marks(g,board,{})[18],ink.pencil)
+
+import {complete} from './completion.js'
+for(const i of [0,2,12]){
+  const a=Array(25).fill(1),earned={}
+  a[i]=2
+  a[i+1]=0
+  assert.deepEqual(complete(a,5,earned),['column'])
+  a[i+1]=1
+  assert.deepEqual(complete(a,5,earned),['row','ring'])
+  assert.deepEqual(complete(a,5,earned),[])
+}

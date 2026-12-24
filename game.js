@@ -1,3 +1,4 @@
+import {complete} from './completion.js'
 import {marks,ink} from './marks.js'
 import {effects} from './audio.js'
 import puzzles from './levels.json'
@@ -23,14 +24,14 @@ $('#sound').onclick=()=>{
   else play('pop')
 }
 const t=(zh,en)=>save.zh?zh:en
-let index,p,n,a,pins,game,startTime,history=[],won=false,notice,finish,ptr,lastTap,focus=-1
+let index,p,n,a,pins,game,startTime,history=[],won=false,lost=false,notice,finish,ptr,lastTap,focus=-1
 function persist(){
   try{localStorage.setItem(key,JSON.stringify(save))}catch{}
 }
 const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
 function tick(){
   const now=performance.now()
-  if(!won&&!modal.open&&!document.hidden)game.time+=(now-startTime)/1000
+  if(!won&&!lost&&!modal.open&&!document.hidden)game.time+=(now-startTime)/1000
   startTime=now
   $('#timer').textContent=clock(game.time)
 }
@@ -38,10 +39,12 @@ function enter(i,replay=false){
   commitTap()
   clearTimeout(finish)
   modal.close()
+  lost=false
+  $('#close').hidden=false
   index=save.index=i;p=puzzles[i];n=p.grid.length
   pins=Array.from({length:n*n},(_,j)=>p.given.includes(Math.floor(j/n))&&p.cats[Math.floor(j/n)]===j%n)
   game=save.games[i]??={}
-  if(replay||!game.cells){game.cells=pins.map(v=>v?2:0);game.time=0;game.gold={}}
+  if(replay||!game.cells){game.cells=pins.map(v=>v?2:0);game.time=0;game.gold={};game.completed={};game.red={}}
   game.red??={}
   a=game.cells
   a.forEach((v,i)=>{if(v===1&&answer(i))game.red[i]=true})
@@ -51,11 +54,14 @@ function enter(i,replay=false){
     game.gold={}
     marks(p.grid,a,game.red).forEach((color,i)=>{if(color===ink.gold)game.gold[i]=true})
   }
+  game.completed??={}
+  complete(a,n,game.completed) // Silent when resuming an older save.
   history=[];lastTap=ptr=null;focus=-1;won=false
   startTime=performance.now()
   board.reset(p.grid,pins)
   labels();paint();tick()
   if(a.filter(v=>v===2).length===n){won=true;victory()}
+  else if(Object.keys(game.red).length>=2)failRound()
 }
 function labels(){
   soundLabel()
@@ -72,7 +78,9 @@ function labels(){
 }
 function message(text){
   clearTimeout(notice)
-  $('#note').textContent=text||t('单击或滑动排除 · 双击放猫','Tap or drag to mark · Double-tap for a cat')
+  $('#note').textContent=text||(Object.keys(game.red).length
+    ? t('已误标一次，再出现红叉就要重来','One miss. A second red × ends this round.')
+    : t('单击或滑动排除 · 双击放猫','Tap or drag to mark · Double-tap for a cat'))
   if(text)notice=setTimeout(()=>message(),2500)
 }
 function restoreRed(){
@@ -112,17 +120,18 @@ function burst(i,total,gold=false){
 }
 const answer=i=>p.cats[Math.floor(i/n)]===i%n
 function place(i){
-  if(won||i<0||a[i]===2)return
+  if(lost||won||i<0||a[i]===2)return
   if(!answer(i)){
     play("miss")
     board.pop(i,false)
     if(!reduce)root.animate([0,-6,5,-3,2,0].map(x=>({transform:'translateX('+x+'px)'})),{duration:260})
     message(t('这里没有猫咪，再看看其他格子','No kitty here. Try another square.'))
-    if(a[i]!==1){snapshot();a[i]=1;paint()}
+    if(a[i]!==1){snapshot();a[i]=1;completionSounds();paint()}
     return
   }
   play("cat",.97+Math.random()*.09,.69)
   snapshot();a[i]=2
+  completionSounds()
   board.pop(i,true);burst(i,10)
   if(!reduce)$('#score').animate([{transform:'scale(1)'},{transform:'scale(1.45) rotate(6deg)'},{transform:'scale(1)'}],300)
   if(a.filter(v=>v===2).length===n){
@@ -148,15 +157,35 @@ function commitTap(){
   }
   lastTap=null
 }
+function failRound(){
+  lost=true
+  clearTimeout(pending)
+  lastTap=ptr=null
+  board.focus(-1,-1)
+  paint()
+  $('#close').hidden=true
+  $('h2').textContent=t('两个红叉，本局结束','Two red marks')
+  $('article').innerHTML='<p>'+t('重新挑战本关，所有标记都会清空。','Try this level again with a clean board.')+'</p><button class="go">'+t('重新挑战','Try again')+'</button>'
+  $('.go').onclick=()=>enter(index,true)
+  modal.showModal()
+}
 function lockRed(i){
   game.red[i]=true
   a[i]=1
   play('miss')
   board.pop(i,false)
+  if(Object.keys(game.red).length>=2){failRound();return}
   message(t('红叉处有猫，双击找到它！','A cat is here! Double-tap the red ×.'))
 }
 let lastGold=-Infinity
+function completionSounds(){
+  const cues=complete(a,n,game.completed)
+  const gain={row:1.22,column:.63,ring:1.95}
+  cues.forEach((cue,j)=>play(cue,1,gain[cue],j*.105))
+  return cues.length>0
+}
 function feedback(i,drag=false){
+  const finished=a[i]===1&&completionSounds()
   const color=marks(p.grid,a,game.red,game.gold)[i]
   if(color===ink.gold){
     if(!game.gold[i]){
@@ -169,7 +198,7 @@ function feedback(i,drag=false){
     }else play('pop',1.35)
     board.pop(i,true)
   }else{
-    play('pop',!color ? .8 : color===ink.green ? 1.4 : 1+Math.random()*.14,drag?.64:.95)
+    if(!finished)play('pop',!color ? .8 : color===ink.green ? 1.4 : 1+Math.random()*.14,drag?.64:.95)
     board.pop(i,false)
   }
 }
@@ -185,10 +214,11 @@ function mark(i){
 }
 root.oncontextmenu=e=>e.preventDefault()
 root.onpointerdown=e=>{
-  if(won||ptr||!e.isPrimary)return
+  if(lost||won||ptr||!e.isPrimary)return
   const i=locate(e)
   if(i<0)return
   if(lastTap&&(lastTap.i!==i||e.button===2))commitTap()
+  if(lost)return
   root.setPointerCapture(e.pointerId)
   focus=i;ptr={id:e.pointerId,i,prev:i,mode:a[i]===1?0:1,right:e.button===2}
   board.focus(i,i)
@@ -198,10 +228,13 @@ root.onpointermove=e=>{
   if(!ptr){if(e.pointerType==='mouse')board.focus(i,-1);return}
   if(ptr.id!==e.pointerId||i<0||i===ptr.prev)return
   ptr.drag=true;commitTap()
+  if(lost)return
   mark(ptr.prev)
+  if(lost)return
   const dx=i%n-ptr.prev%n,dy=Math.floor(i/n)-Math.floor(ptr.prev/n)
   const steps=Math.max(Math.abs(dx),Math.abs(dy))
-  for(let j=1;j<=steps;j++)mark(ptr.prev+Math.round(dx*j/steps)+n*Math.round(dy*j/steps))
+  for(let j=1;j<=steps&&!lost;j++)mark(ptr.prev+Math.round(dx*j/steps)+n*Math.round(dy*j/steps))
+  if(lost)return
   ptr.prev=i;board.focus(i,i)
 }
 root.onpointerleave=()=>{if(!ptr)board.focus(-1,-1)}
@@ -234,6 +267,7 @@ root.onkeydown=e=>{
   const moves={ArrowRight:1,ArrowLeft:-1,ArrowUp:-n,ArrowDown:n}
   if(won||ptr)return
   commitTap()
+  if(lost)return
   if(focus<0)focus=0
   if(e.key in moves)focus=Math.min(n*n-1,Math.max(0,focus+moves[e.key]))
   else if(e.key==='Enter')place(focus)
@@ -248,6 +282,7 @@ root.onkeydown=e=>{
 }
 function show(title,html,action,fn){
   commitTap()
+  if(lost)return
   $('h2').textContent=title
   $('article').innerHTML=html+(action?'<button class="go">'+action+'</button>':'')
   if(action)$('.go').onclick=fn
@@ -264,22 +299,25 @@ function victory(){
 function list(){
   show(t('选择关卡','Levels')+' · '+Object.values(save.games).filter(g=>g.best!=null).length+'/100',
     '<div class="list">'+puzzles.map((_,i)=>'<button class="'+(save.games[i]?.best!=null?'done ':'')+(index===i?'current':'')+'">'+(i+1)+'</button>').join('')+'</div>')
+  if(lost)return
   document.querySelectorAll('.list button').forEach((b,i)=>b.onclick=()=>enter(i,save.games[i]?.cells?.filter(x=>x===2).length===puzzles[i].grid.length))
   $('.current').scrollIntoView({block:'nearest'})
 }
 $('#levels').onclick=list
 $('#lang').onclick=()=>{save.zh=!save.zh;labels();persist()}
 $('#help').onclick=()=>show(t('怎么玩？','How to play'),t(
-  '<p>每行、每列、每种颜色各藏着一只猫。猫咪互不相邻，斜角也要隔开。</p><p>单击格子画 ×，再点一次擦除。按住滑动可以连续标记。双击找猫，浅色猫咪是已知线索。</p><p>绿叉是直接排除，金叉奖励间接推理，每格每局奖励一次，找到猫后仍保留金色。棕叉是推测。例如某种颜色的猫只能在一列时，这列里的其他颜色就可以打金叉。</p><p>红叉表示误标了猫咪，双击可找到它，红叉会永久留在角落。</p>',
-  '<p>Find one cat in each row, column and color. Cats never touch, even diagonally.</p><p>Tap to mark or erase an ×. Drag across cells to mark several. Double-tap or right-click to find a cat. Cream cats are clues.</p><p>Green marks follow from known cats. Brown marks are guesses. Gold marks reward deductions once per square per game and stay gold when cats appear. For example, if one color is confined to a column, you can rule out other colors in that column.</p><p> A red mark means you crossed out a cat. Double-tap to reveal it. The red mark stays in the corner.</p>'),t('明白了','Got it'),()=>modal.close())
+  '<p>每行、每列、每种颜色各藏着一只猫。猫咪互不相邻，斜角也要隔开。</p><p>单击格子画 ×，再点一次擦除。按住滑动可以连续标记。双击找猫，浅色猫咪是已知线索。每只猫的横排、竖排和周围一圈各有一种完成音。</p><p>绿叉是直接排除，先亲手标出排除项，再用绿叉或金叉推理，才能拿到新的金叉。每格每局奖励一次。棕叉是推测。例如某种颜色的猫只能在一列时，这列里的其他颜色就可以打金叉。</p><p>红叉表示误标了猫咪，双击可找到它。第二个红叉结束本局，重来会清空红叉。</p>',
+  '<p>Find one cat in each row, column and color. Cats never touch, even diagonally.</p><p>Tap to mark or erase an ×. Drag across cells to mark several. Double-tap or right-click to find a cat. Cream cats are clues. Finish marking a cat’s row, column or neighbors for three distinct sounds.</p><p>Green marks follow from known cats. Brown marks are guesses. Mark your exclusions first. Only visible green and gold marks narrow down the possibilities for new gold marks. For example, if one color is confined to a column, you can rule out other colors in that column.</p><p> A red mark means you crossed out a cat. Double-tap to reveal it. A second red mark ends the round. Restart to clear all marks.</p>'),t('明白了','Got it'),()=>modal.close())
 $('#undo').onclick=()=>{
   if(!history.length||won||ptr)return
   play("pop",.78)
-  commitTap();const prev=history.pop()
+  commitTap()
+  if(lost)return
+  const prev=history.pop()
   prev.forEach((v,i)=>{if(v!==a[i])board.pop(i,false)})
   a=game.cells=prev;restoreRed();paint()
 }
-$('#reset').onclick=()=>show(t('重新开始？','Start over?'),t('重置棋盘和用时，保留红叉。','Reset the board and timer. Red marks stay.'),t('重来','Reset'),()=>enter(index,true))
+$('#reset').onclick=()=>show(t('重新开始？','Start over?'),t('清空本局所有标记和用时，包括红叉。','Reset the timer and clear all marks, including red ones.'),t('重来','Reset'),()=>enter(index,true))
 $('#hint').onclick=()=>{
   if(won){clearTimeout(finish);victory();return}
   commitTap()
@@ -287,6 +325,7 @@ $('#hint').onclick=()=>{
   place(i<0?a.findIndex((v,i)=>answer(i)&&v===0):i)
 }
 $('#close').onclick=()=>modal.close()
+modal.oncancel=e=>{if(lost)e.preventDefault()}
 modal.onclose=()=>{startTime=performance.now()}
 document.onvisibilitychange=()=>{startTime=performance.now();persist()}
 window.onpagehide=persist

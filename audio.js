@@ -1,3 +1,6 @@
+import row from './sfx/row.wav'
+import column from './sfx/column.wav'
+import ring from './sfx/ring.wav'
 import gold from './sfx/gold.wav'
 import pop from './sfx/pop.wav'
 import cat from './sfx/cat.wav'
@@ -13,7 +16,7 @@ export function effects(settings){
     if(!ctx){
       try{ctx=new Context({latencyHint:'interactive'})}catch{return}
       clips={}
-      for(const [key,data] of Object.entries({pop,cat,miss,win,gold})){
+      for(const [key,data] of Object.entries({pop,cat,miss,win,gold,row,column,ring})){
         clips[key]=ctx.decodeAudioData(data.slice().buffer).catch(()=>null)
       }
     }

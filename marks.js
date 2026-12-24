@@ -22,18 +22,19 @@ function locks(groups,axis,candidates,result){
   }
 }
 
-let cache
-function classify(grid,known){
+function classify(grid,known,state,gold){
   const n=grid.length
   const cells=grid.flat().map((k,i)=>({i,k,r:Math.floor(i/n),c:i%n}))
   const result=cells.map(()=>ink.pencil)
   const groups=Array.from({length:n*3},()=>[])
   const candidates=[]
   for(const v of cells){
-    if(known.some(i=>clash(v,cells[i]))){
-      result[v.i]=ink.green
-      if(!known.includes(v.i))continue
-    }else candidates.push(v)
+    const direct=known.some(i=>clash(v,cells[i]))
+    if(direct)result[v.i]=ink.green
+    // An unmarked square stays in every candidate group, even when the
+    // player could already rule it out. Pencil guesses are never premises.
+    if(state[v.i]===1&&!known.includes(v.i)&&(direct||gold[v.i]))continue
+    if(!direct)candidates.push(v)
     groups[v.k].push(v)
     groups[n+v.r].push(v)
     groups[2*n+v.c].push(v)
@@ -46,12 +47,13 @@ function classify(grid,known){
   return result
 }
 
+let cache
 export function marks(grid,cells,red,gold={}){
   // Never promote a guess to a premise. Reuse deductions throughout a drag.
   const known=[]
   cells.forEach((v,i)=>{if(v===2||red[i])known.push(i)})
-  const key=known.join(',')
-  if(cache?.grid!==grid||cache.key!==key)cache={grid,key,result:classify(grid,known)}
+  const key=known.join(',')+'|'+cells.join('')+'|'+Object.keys(gold).join(',')
+  if(cache?.grid!==grid||cache.key!==key)cache={grid,key,result:classify(grid,known,cells,gold)}
   return cells.map((v,i)=>{
     if(red[i])return ink.red
     if(v!==1)return 0

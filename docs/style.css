@@ -73,3 +73,5 @@ nav span{display:none}
 #sound{padding:0;height:42px;border-radius:50%}
 #sound[aria-pressed=true] #silent,#sound[aria-pressed=false] #waves{display:none}
 @media(max-width:370px){header{padding-inline:9px;gap:6px}strong{font-size:20px;gap:4px}#lang{padding-inline:8px}}
+
+#close[hidden]{display:none}
