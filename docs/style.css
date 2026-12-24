@@ -13,6 +13,8 @@ body:before,body:after{content:"";position:fixed;bottom:-16svh;left:-18vw;width:
 body:after{background:var(--front);left:auto;right:-19vw;transform:rotate(-8deg)}
 [data-size="7"] body:before,[data-size="7"] body:after{height:29svh;border-radius:40%}
 #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+/* Petals drift over the board but behind anything that has to be read. */
+header,#rule,.status,.below{position:relative;z-index:6}
 
 /* Scenery */
 .meadow{position:fixed;inset:0;pointer-events:none;z-index:-1;overflow:hidden}
@@ -161,13 +163,14 @@ article small{font-weight:600;color:#96745a;font-variant-numeric:tabular-nums}
   main{display:block;padding:6svh 0 0 38vw}
   section{position:relative}
   .below,.play{position:static}
-  .status,#note,#rule,nav,#card{position:absolute;right:calc(100% + 3vw);width:32vw;margin:0}
+  .status,#note,#rule,nav,#card{position:absolute;z-index:6;right:calc(100% + 3vw);width:32vw;margin:0}
   .status{top:32%;font-size:14px;flex-wrap:wrap;justify-content:center}
   #rule{top:55%}
   #note{top:69%}
   nav{top:86%;gap:7px}
   nav button{padding:7px 0}
   nav span{display:none}
+  .over .play{transform:none}
   .over #rule,section:has(.coaching) #rule{display:none}
   #card{top:57%;grid-template-columns:1fr;text-align:center;padding:9px}
   #card p{grid-row:auto}

@@ -187,7 +187,8 @@ export function sound(settings,song=()=>0,make=()=>new Context({latencyHint:'int
     click(){if(ready())ring(step(ladder(),-2),.11,{short:.12,wet:.3})},
     miss(pan){if(ready()){ring(step(ladder(),-4),.15,{pan,name:'marimba',wet:.3});ring(step(ladder(),-5),.11,{pan,name:'marimba',delay:.13,wet:.3})}},
     oops(pan){if(ready())run([0,-2,-3],.15,.16,{pan,name:'guitar',wet:.7})},
-    rest(){if(ready())run([2,1,-1,-3,-4],.21,.13,{name:'glass',wet:1})},
+    // A short lullaby for the end of a round.
+    rest(delay=0){if(ready())run([2,1,-1,-3,-4],.21,.13,{name:'glass',wet:1,delay})},
     // Every cat sings one note of a rising line, then the chord opens up.
     finale(pans,gap){
       if(!ready())return

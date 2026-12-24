@@ -387,7 +387,7 @@ function lockRed(i){
   a[i]=1
   audio.oops(pan(i));buzz(28)
   board.pop(i,.14)
-  if(reds()>=2){failRound();return}
+  if(reds()>=2){audio.rest(.55);failRound();return}
   message(t('这格有只猫在睡，双击抱出来就好','A cat is asleep here. Double-tap to pick it up'),true)
 }
 
