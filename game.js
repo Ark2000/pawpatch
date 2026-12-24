@@ -1,3 +1,4 @@
+import {effects} from './audio.js'
 import puzzles from './levels.json'
 import {makeBoard, reduce} from './render.js'
 const $=q=>document.querySelector(q),root=$('#board'),board=makeBoard(root)
@@ -6,6 +7,20 @@ let save={}
 try{save=JSON.parse(localStorage.getItem(key))||{}}catch{}
 save.games??={}
 save.zh??=navigator.language.startsWith('zh')
+const {play,stop}=effects(save)
+function soundLabel(){
+  const button=$('#sound')
+  button.setAttribute('aria-pressed',String(!save.muted))
+  button.ariaLabel=t('音效','Sound effects')
+  button.title=save.muted?t('开启音效','Enable sound'):t('静音','Mute')
+}
+$('#sound').onclick=()=>{
+  save.muted=!save.muted
+  soundLabel()
+  persist()
+  if(save.muted)stop()
+  else play('pop')
+}
 const t=(zh,en)=>save.zh?zh:en
 let index,p,n,a,pins,game,startTime,history=[],won=false,notice,finish,ptr,lastTap,focus=-1
 function persist(){
@@ -32,6 +47,7 @@ function enter(i,replay=false){
   if(a.filter(v=>v===2).length===n){won=true;victory()}
 }
 function labels(){
+  soundLabel()
   document.documentElement.lang=save.zh?'zh-CN':'en'
   $('#rule').textContent=t('每行、每列、每种颜色各一只猫，斜角也不能相邻','One cat per row, column and color. No touching, even diagonally.')
   $('#lang').textContent=t('EN','中文')
@@ -77,17 +93,20 @@ const answer=i=>p.cats[Math.floor(i/n)]===i%n
 function place(i){
   if(won||i<0||a[i]===2)return
   if(!answer(i)){
+    play("miss")
     board.pop(i,false)
     if(!reduce)root.animate([0,-6,5,-3,2,0].map(x=>({transform:'translateX('+x+'px)'})),{duration:260})
     message(t('这里没有猫咪，再看看其他格子','No kitty here. Try another square.'))
     if(a[i]!==1){snapshot();a[i]=1;paint()}
     return
   }
+  play("cat",.97+Math.random()*.09,.69)
   snapshot();a[i]=2
   board.pop(i,true);burst(i,10)
   if(!reduce)$('#score').animate([{transform:'scale(1)'},{transform:'scale(1.45) rotate(6deg)'},{transform:'scale(1)'}],300)
   if(a.filter(v=>v===2).length===n){
     tick();won=true;game.best=Math.min(game.best??Infinity,game.time)
+    play("win",1,1.35,.62)
     burst(-1,54)
     finish=setTimeout(victory,reduce?0:840)
   }
@@ -101,6 +120,7 @@ function locate(e){
 function mark(i){
   if(!ptr||i<0||a[i]===2||a[i]===ptr.mode)return
   if(!ptr.saved){snapshot();ptr.saved=true}
+  play("pop",ptr.mode?1+Math.random()*.14:.8,ptr.drag?.64:.95)
   a[i]=ptr.mode;board.pop(i,false);board.paint(a)
 }
 root.oncontextmenu=e=>e.preventDefault()
@@ -130,7 +150,7 @@ root.onpointerup=e=>{
   const {i,right,drag}=ptr
   board.focus(-1,-1)
   if(!drag&&locate(e)===i){
-    if(a[i]===2){board.pop(i,true);burst(i,6);lastTap=null}
+    if(a[i]===2){play("cat",1.1,.6);board.pop(i,true);burst(i,6);lastTap=null}
     else if(right||lastTap?.i===i&&performance.now()-lastTap.time<380){
       if(!right&&lastTap.saved){a[i]=lastTap.before;history.pop()}
       lastTap=null;place(i)
@@ -147,7 +167,7 @@ root.onkeydown=e=>{
   if(focus<0)focus=0
   if(e.key in moves)focus=Math.min(n*n-1,Math.max(0,focus+moves[e.key]))
   else if(e.key==='Enter')place(focus)
-  else if(e.key===' '&&a[focus]!==2){snapshot();a[focus]=1-a[focus];paint()}
+  else if(e.key===' '&&a[focus]!==2){play("pop");snapshot();a[focus]=1-a[focus];paint()}
   else return
   e.preventDefault();board.focus(focus,-1)
 }
@@ -178,6 +198,7 @@ $('#help').onclick=()=>show(t('怎么玩？','How to play'),t(
   '<p>Find one cat in each row, column and color. Cats never touch, even diagonally.</p><p>Tap to mark or erase an ×. Drag across cells to mark several. Double-tap or right-click to find a cat. Cream cats are clues.</p><p>Start with a color that has only one possible square!</p>'),t('明白了','Got it'),()=>modal.close())
 $('#undo').onclick=()=>{
   if(!history.length||won||ptr)return
+  play("pop",.78)
   lastTap=null;const prev=history.pop()
   prev.forEach((v,i)=>{if(v!==a[i])board.pop(i,false)})
   a=game.cells=prev;paint()

@@ -4,7 +4,7 @@
   "description": "",
   "scripts": {
     "test": "python verify.py",
-    "build": "esbuild game.js --bundle --minify --outfile=docs/play.js"
+    "build": "esbuild game.js --bundle --minify --loader:.wav=binary --outfile=docs/play.js"
   },
   "keywords": [],
   "author": "",

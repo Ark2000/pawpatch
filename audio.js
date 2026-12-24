@@ -1,0 +1,50 @@
+import pop from './sfx/pop.wav'
+import cat from './sfx/cat.wav'
+import miss from './sfx/miss.wav'
+import win from './sfx/win.wav'
+
+export function effects(settings){
+  let ctx, clips, lastPop=-Infinity
+  const active=new Set()
+  const Context=window.AudioContext||window.webkitAudioContext
+  function unlock(){
+    if(!Context||settings.muted)return
+    if(!ctx){
+      try{ctx=new Context({latencyHint:'interactive'})}catch{return}
+      clips={}
+      for(const [key,data] of Object.entries({pop,cat,miss,win})){
+        clips[key]=ctx.decodeAudioData(data.slice().buffer).catch(()=>null)
+      }
+    }
+    if(ctx.state!=='running')ctx.resume().catch(()=>{})
+  }
+  for(const event of ['pointerdown','touchend','keydown']){
+    document.addEventListener(event,unlock,{capture:true,passive:true})
+  }
+  function stop(){
+    for(const source of active)source.stop()
+    active.clear()
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+  async function play(name,rate=1,gain=1,delay=0){
+    if(settings.muted||document.hidden)return
+    unlock()
+    if(!ctx)return
+    const now=performance.now()
+    if(name==='pop'){
+      if(now-lastPop<48)return
+      lastPop=now
+    }
+    const buffer=await clips[name]
+    if(!buffer||settings.muted||document.hidden||performance.now()-now>300)return
+    const source=ctx.createBufferSource(), volume=ctx.createGain()
+    source.buffer=buffer
+    volume.gain.value=gain
+    source.playbackRate.value=rate
+    source.connect(volume).connect(ctx.destination)
+    active.add(source)
+    source.onended=()=>{active.delete(source);source.disconnect();volume.disconnect()}
+    source.start(ctx.currentTime+delay)
+  }
+  return {play,stop}
+}
