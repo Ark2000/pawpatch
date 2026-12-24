@@ -1,13 +1,10 @@
 """Build connected patches and accept only puzzles with exactly one solution."""
-import random as r, json
+import random as r, json, subprocess
 r.seed(24703)
 def solve(g, fixed):
     n=len(g)
-    nodes=0
     out=[]
     def visit(cols, used):
-        nonlocal nodes
-        nodes+=1
         y=len(cols)
         if y==n:
             out.append(cols)
@@ -18,7 +15,7 @@ def solve(g, fixed):
             visit(cols+[x],used|{k})
             if len(out)>1:return
     visit([],set())
-    return out,nodes
+    return out
 
 def make(n):
     a=list(range(n))
@@ -39,22 +36,22 @@ def make(n):
         put(*r.choice(sorted(front[k])),k)
     fixed={}
     while True:
-        sol,cost=solve(g,fixed)
+        sol=solve(g,fixed)
         if len(sol)==1:break
         if len(fixed)>=max(1,n-8):return
         i=r.choice([i for i in range(n) if sol[0][i]!=sol[1][i]])
         fixed[i]=a[i]
     colors=list(range(n))
     r.shuffle(colors)
-    return (cost/(1+len(fixed)*2),dict(grid=[[colors[k] for k in row] for row in g],given=list(fixed),cats=a))
+    return dict(grid=[[colors[k] for k in row] for row in g],given=list(fixed),cats=a)
 levels=[]
 for n,count in enumerate([8,12,15,16,17,16,16],5):
     batch=[]
     while len(batch)<(count if n==5 else count*2):
         q=make(n)
-        if q and max(sum(row.count(k) for row in q[1]["grid"]) for k in range(n)) < n*n*.48 and all(q[1]["cats"]!=prev[1]["cats"] for prev in batch):batch.append(q)
-    batch.sort(key=lambda t:t[0])
-    levels.extend(x[1] for x in batch[::1 if n==5 else 2])
+        if q and max(sum(row.count(k) for row in q["grid"]) for k in range(n)) < n*n*.48 and all(q["cats"]!=prev["cats"] for prev in batch):batch.append(q)
+    levels.extend(batch)
     print(n,len(levels),flush=True)
-assert len(levels)==100
-open('levels.json','w').write(json.dumps(levels,separators=(',',':')))
+# Score the candidate pool with the same reasoning rules as in-game hints.
+subprocess.run(['node','difficulty.js','--generate'],input=json.dumps(levels),text=True,check=True)
+subprocess.run(['node','difficulty.js'],check=True)

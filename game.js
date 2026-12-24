@@ -1,5 +1,9 @@
+import {theme} from './themes.js'
+import {musicControl} from './music.js'
+import {choose,guide,technique} from './coach.js'
+import ratings from './difficulty.json'
 import {complete} from './completion.js'
-import {marks,ink} from './marks.js'
+import {marks,ink,analyze} from './marks.js'
 import {effects} from './audio.js'
 import puzzles from './levels.json'
 import {makeBoard, reduce} from './render.js'
@@ -14,7 +18,7 @@ function soundLabel(){
   const button=$('#sound')
   button.setAttribute('aria-pressed',String(!save.muted))
   button.ariaLabel=t('音效','Sound effects')
-  button.title=save.muted?t('开启音效','Enable sound'):t('静音','Mute')
+  button.title=save.muted?t('开启音效','Enable sound'):t('关闭音效','Mute effects')
 }
 $('#sound').onclick=()=>{
   save.muted=!save.muted
@@ -24,6 +28,16 @@ $('#sound').onclick=()=>{
   else play('pop')
 }
 const t=(zh,en)=>save.zh?zh:en
+const musicLabel=musicControl($('#music'),save,persist,t)
+const original=puzzles.map((_,id)=>id)
+const ordered=ratings.map(r=>r.id)
+const sequence=()=>save.classic?original:ordered
+const number=id=>sequence().indexOf(id)+1
+function difficulty(id){
+  const rank=Math.floor(ordered.indexOf(id)/20)
+  return t(['入门','轻松','进阶','挑战','高手'][rank],['Starter','Easy','Medium','Hard','Expert'][rank])
+}
+let lesson,stage,overlay
 let index,p,n,a,pins,game,startTime,history=[],won=false,lost=false,notice,finish,ptr,lastTap,focus=-1
 function persist(){
   try{localStorage.setItem(key,JSON.stringify(save))}catch{}
@@ -37,6 +51,7 @@ function tick(){
 }
 function enter(i,replay=false){
   commitTap()
+  dismiss()
   clearTimeout(finish)
   modal.close()
   lost=false
@@ -64,11 +79,15 @@ function enter(i,replay=false){
   else if(Object.keys(game.red).length>=2)failRound()
 }
 function labels(){
+  dismiss()
+  theme(n,t)
+  musicLabel()
   soundLabel()
   document.documentElement.lang=save.zh?'zh-CN':'en'
   $('#rule').textContent=t('每行、每列、每种颜色各一只猫，斜角也不能相邻','One cat per row, column and color. No touching, even diagonally.')
   $('#lang').textContent=t('EN','中文')
-  $('#level').textContent=t('第 '+(index+1)+' 关','Level '+(index+1))
+  $('#level').textContent=t('第 '+number(index)+' 关','Level '+number(index))
+  $('#levels').title=difficulty(index)
   $('#undo span').textContent=t('撤销','Undo')
   $('#reset span').textContent=t('重来','Reset')
   $('#hint span').textContent=t('提示','Hint')
@@ -189,6 +208,8 @@ function feedback(i,drag=false){
   const color=marks(p.grid,a,game.red,game.gold)[i]
   if(color===ink.gold){
     if(!game.gold[i]){
+      const proof=analyze(p.grid,a,game.red,game.gold).proofs[i]
+      if(proof)message('✦ '+technique(proof.kind,t))
       game.gold[i]=true
       const now=performance.now()
       const rapid=now-lastGold<120
@@ -219,6 +240,7 @@ root.onpointerdown=e=>{
   if(i<0)return
   if(lastTap&&(lastTap.i!==i||e.button===2))commitTap()
   if(lost)return
+  dismiss()
   root.setPointerCapture(e.pointerId)
   focus=i;ptr={id:e.pointerId,i,prev:i,mode:a[i]===1?0:1,right:e.button===2}
   board.focus(i,i)
@@ -268,6 +290,7 @@ root.onkeydown=e=>{
   if(won||ptr)return
   commitTap()
   if(lost)return
+  dismiss()
   if(focus<0)focus=0
   if(e.key in moves)focus=Math.min(n*n-1,Math.max(0,focus+moves[e.key]))
   else if(e.key==='Enter')place(focus)
@@ -283,6 +306,7 @@ root.onkeydown=e=>{
 function show(title,html,action,fn){
   commitTap()
   if(lost)return
+  dismiss()
   $('h2').textContent=title
   $('article').innerHTML=html+(action?'<button class="go">'+action+'</button>':'')
   if(action)$('.go').onclick=fn
@@ -291,16 +315,35 @@ function show(title,html,action,fn){
 function victory(){
   const gold=Object.keys(game.gold).length
   const end=Object.values(save.games).filter(g=>g.best!=null).length===100
-  const next=index<99?index+1:puzzles.findIndex((_,i)=>save.games[i]?.best==null)
+  const order=sequence(), pos=number(index)
+  const next=[...order.slice(pos),...order.slice(0,pos-1)].find(id=>save.games[id]?.best==null)??order[pos]??-1
   show(end?t('百关全通！','All 100 complete!'):t('猫咪到齐啦！','All cats found!'),
     '<img class="win" src="cover.webp" alt=""><p>'+$('#level').textContent+' · '+clock(game.time)+' · '+t('最佳 ','Best ')+clock(game.best)+'</p><p class="earned">✦ '+t('本局金叉','Gold crosses')+' × '+gold+'</p>',
     next<0?t('选关','Levels'):t('下一关','Next level'),()=>next<0?list():enter(next,save.games[next]?.best!=null))
 }
 function list(){
-  show(t('选择关卡','Levels')+' · '+Object.values(save.games).filter(g=>g.best!=null).length+'/100',
-    '<div class="list">'+puzzles.map((_,i)=>'<button class="'+(save.games[i]?.best!=null?'done ':'')+(index===i?'current':'')+'">'+(i+1)+'</button>').join('')+'</div>')
+  const ids=sequence()
+  const count=Object.values(save.games).filter(g=>g.best!=null).length
+  const mode=t('按难度','Difficulty'),classic=t('原顺序','Original')
+  const buttons=ids.map((id,i)=>{
+    const classes=[save.games[id]?.best!=null?'done':'',index===id?'current':''].join(' ')
+    const title=difficulty(id)+' · '+puzzles[id].grid.length+'×'+puzzles[id].grid.length
+    return '<button title="'+title+'" class="'+classes+'">'+(i+1)+'</button>'
+  })
+  const rows=Array.from({length:5},(_,j)=>{
+    const title=save.classic?(j*20+1)+' – '+(j*20+20):difficulty(ids[j*20])
+    return '<h3>'+title+'</h3><div class="list">'+buttons.slice(j*20,j*20+20).join('')+'</div>'
+  })
+  show(t('选择关卡','Levels')+' · '+count+'/100',
+    '<div class="order"><button aria-pressed="'+!save.classic+'">'+mode+'</button><button aria-pressed="'+!!save.classic+'">'+classic+'</button></div>'+rows.join(''))
   if(lost)return
-  document.querySelectorAll('.list button').forEach((b,i)=>b.onclick=()=>enter(i,save.games[i]?.cells?.filter(x=>x===2).length===puzzles[i].grid.length))
+  document.querySelectorAll('.order button').forEach((b,j)=>b.onclick=()=>{
+    save.classic=!!j;persist();labels();list()
+  })
+  document.querySelectorAll('.list button').forEach((b,i)=>b.onclick=()=>{
+    const id=ids[i]
+    enter(id,save.games[id]?.cells?.filter(x=>x===2).length===puzzles[id].grid.length)
+  })
   $('.current').scrollIntoView({block:'nearest'})
 }
 $('#levels').onclick=list
@@ -310,6 +353,7 @@ $('#help').onclick=()=>show(t('怎么玩？','How to play'),t(
   '<p>Find one cat in each row, column and color. Cats never touch, even diagonally.</p><p>Tap to mark or erase an ×. Drag across cells to mark several. Double-tap or right-click to find a cat. Cream cats are clues. Finish marking a cat’s row, column or neighbors for three distinct sounds.</p><p>Green marks follow from known cats. Brown marks are guesses. Mark your exclusions first. Only visible green and gold marks narrow down the possibilities for new gold marks. For example, if one color is confined to a column, you can rule out other colors in that column.</p><p> A red mark means you crossed out a cat. Double-tap to reveal it. A second red mark ends the round. Restart to clear all marks.</p>'),t('明白了','Got it'),()=>modal.close())
 $('#undo').onclick=()=>{
   if(!history.length||won||ptr)return
+  dismiss()
   play("pop",.78)
   commitTap()
   if(lost)return
@@ -318,16 +362,55 @@ $('#undo').onclick=()=>{
   a=game.cells=prev;restoreRed();paint()
 }
 $('#reset').onclick=()=>show(t('重新开始？','Start over?'),t('清空本局所有标记和用时，包括红叉。','Reset the timer and clear all marks, including red ones.'),t('重来','Reset'),()=>enter(index,true))
+function dismiss(){
+  if(!lesson)return
+  overlay.remove()
+  lesson=null
+  $('#hint span').textContent=t('提示','Hint')
+  $('#note').classList.remove('coaching')
+  message()
+}
+function explain(){
+  const {text,glow,point}=lesson[stage]
+  const highlighted=new Set(glow)
+  overlay.replaceChildren()
+  for(let j=0;j<n*n;j++){
+    const el=document.createElement('i')
+    if(j===point)el.className='target'
+    else if(highlighted.has(j))el.className='source'
+    overlay.append(el)
+  }
+  clearTimeout(notice)
+  $('#note').classList.add('coaching')
+  $('#note').textContent=(stage+1)+'/4 · '+text
+  $('#hint span').textContent=stage===3?t('收起','Close'):t('继续','More')
+}
 $('#hint').onclick=()=>{
+  if(lost||ptr)return
   if(won){clearTimeout(finish);victory();return}
   commitTap()
-  const i=a.findIndex((v,i)=>answer(i)&&v===1)
-  place(i<0?a.findIndex((v,i)=>answer(i)&&v===0):i)
+  if(lost)return
+  if(lesson){
+    if(stage===3)dismiss()
+    else{stage++;explain()}
+    return
+  }
+  const step=choose(p.grid,a,game.red,game.gold,focus)
+  if(!step){message(t('检查一下棕叉，试着擦掉推测。','Try erasing a pencil mark.'));return}
+  lesson=guide(p.grid,a,step,t)
+  stage=0
+  overlay=document.createElement('div')
+  overlay.className='overlay'
+  overlay.style.gridTemplateColumns='repeat('+n+',1fr)'
+  overlay.setAttribute('aria-hidden','true')
+  root.append(overlay)
+  explain()
 }
+document.addEventListener('keydown',e=>{if(e.key==='Escape')dismiss()})
 $('#close').onclick=()=>modal.close()
 modal.oncancel=e=>{if(lost)e.preventDefault()}
 modal.onclose=()=>{startTime=performance.now()}
 document.onvisibilitychange=()=>{startTime=performance.now();persist()}
 window.onpagehide=persist
-enter(save.index??0)
+enter(save.index??sequence()[0])
 setInterval(tick,500)
