@@ -2,11 +2,11 @@
 // from art/board.py and art/cats.py. Only squares that change are painted.
 import {ink} from './marks.js'
 import {run} from './clock.js'
+import {reduce} from './motion.js'
 import atlas from './art/quilt.json'
 import {version} from './sprites.js'
 
 export const colors=[0xff9388,0x7bdbb2,0xffda65,0x82c9ff,0xc5a0ff,0xffabe2,0xb7df59,0xffa450,0x8093ef,0x5edbe2,0xe5c5a7]
-export const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
 const pi=Math.PI,css=color=>'#'+color.toString(16).padStart(6,'0')
 // Clue cats are cream. Cats the player finds wear one of the other coats.
 const coats=['cream','orange','gray','tuxedo','brown','siamese','calico']
@@ -92,7 +92,9 @@ function move(s,stiff,damp,h){
   s.v+=((s.to-s.x)*stiff-s.v*damp)*h
   s.x+=s.v*h
 }
-const soft=[['size',250,21],['lift',450,13.5],['mark',430,20],['flower',260,15],['spin',150,12],['kit',300,14.5]]
+// Low damping lets things shoot past their size and wobble back.
+const soft=[['size',230,13],['lift',420,11.5],['mark',400,13],['flower',185,8.6],['spin',120,8.5],['kit',200,8.4]]
+const sized=['size','mark','flower','kit']
 
 export function makeBoard(root){
   const canvas=document.createElement('canvas')
@@ -179,6 +181,8 @@ export function makeBoard(root){
         if(!moving(s)){s.x=s.to;s.v=0;continue}
         if(reduce){s.x=s.to;s.v=0;continue}
         for(let k=0;k<steps;k++)move(s,stiff,damp,h)
+        // What has shrunk away stays away.
+        if(s.x<0&&!s.to&&sized.includes(name))s.x=s.v=0
         alive=true
       }
       if(t.glow>.012){t.glow*=Math.exp(-dt*4.6);alive=true}else t.glow=0
@@ -206,7 +210,9 @@ export function makeBoard(root){
       look.push(pet&&!reduce?Math.sin(now*.17)*.007:0,
         pet?Math.sin(now*.0085)*.42:sway?Math.sin(now*.005+t.i)*.3*sway:up*1.6,
         glad?1:asleep?2:0,dx/far*.034*gaze.pull,dy/far*.027*gaze.pull,
-        t.blink?Math.sin(pi*Math.min(1,(now-t.blink)/190)):0)
+        t.blink?Math.sin(pi*Math.min(1,(now-t.blink)/190)):0,
+        // Stretched while it grows, squashed while it falls back.
+        Math.max(-.16,Math.min(.24,t.kit.v*.026)))
     }
     return look
   }
@@ -217,7 +223,7 @@ export function makeBoard(root){
   }
   // The part of the board a square may touch, in pixels.
   function reachOf(t,look){
-    const calm=Math.abs(look[0])<.03&&look[1]<1.02&&look[9]<1.03,[l,top,r,low]=calm?[.56,.6,.56,.56]:[.95,1.3,.95,.95]
+    const calm=Math.abs(look[0])<.03&&look[1]<1.02&&look[6]<1.05&&look[9]<1.03,[l,top,r,low]=calm?[.56,.6,.56,.56]:[.95,1.3,.95,.95]
     return [Math.floor((t.x+half-l)*unit),Math.floor((half-t.y-top)*unit),Math.ceil((t.x+half+r)*unit),Math.ceil((half-t.y+low)*unit)]
   }
   const meet=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3]
@@ -242,9 +248,9 @@ export function makeBoard(root){
     stamp(name,x,y,k,k,turn)
   }
   function cat(t){
-    const [up,,,mark,shown,twist,,,,kit,purr,swish,shut,lx,ly,wink]=t.look,{x,y}=t
-    const hop=Math.max(0,up),coat=coats[t.coat],w=(1-up*.62)*kit,h=(1+up*.85)*kit,lean=up*(t.i%2?.8:-.8)
-    const cx=x+purr,cy=y+.02+hop*.55,c=Math.cos(lean),s=Math.sin(lean)
+    const [up,,,mark,shown,twist,,,,kit,purr,swish,shut,lx,ly,wink,stretch]=t.look,{x,y}=t
+    const hop=Math.max(0,up),coat=coats[t.coat],w=(1-up*.62)*(1-stretch*.7)*kit,h=(1+up*.85)*(1+stretch)*kit,lean=up*(t.i%2?.8:-.8)
+    const cx=x+purr,cy=y+.02+hop*.55-(1-h/(1+up*.85))*.36,c=Math.cos(lean),s=Math.sin(lean)
     const on=(name,dx,dy,sx=1,sy=1,turn=0)=>stamp(name,cx+dx*w*c-dy*h*s,cy+dx*w*s+dy*h*c,w*sx,h*sy,lean+turn)
     stamp('cat-cream',x+.02,y-.035-hop*.05,(.98-hop*.7)*kit,(.98-hop*.7)*kit,0,.42-hop*.4,'shade')
     on('tail-'+coat,.2,-.2,1,1,swish)
@@ -363,7 +369,7 @@ export function makeBoard(root){
   }
 
   function recolor(t,next){
-    if(next&&!t.ink){t.mark.x=reduce?1:.3;t.glow=Math.max(t.glow,.35)}
+    if(next&&!t.ink){if(!reduce){t.mark.x=0;t.mark.v=7}t.glow=Math.max(t.glow,.35)}
     else if(next&&t.ink){if(!reduce){t.mark.v+=9;t.glow=1;kick(t,.13)}}
     t.ink=next
     if(next)t.shown=next
@@ -375,15 +381,22 @@ export function makeBoard(root){
     t.flower.to=open?1:0
     t.mark.to=t.ink&&!open?1:0
     if(!open||reduce)return
-    t.spin.x=upright(n)?-.6:-2.1
-    if(!gentle){t.glow=.9;kick(t,.17)}
+    t.spin.x=upright(n)?-.95:-2.6
+    if(!gentle){t.flower.x=0;t.flower.v=3;t.glow=.9;kick(t,.24)}
   }
   function arrive(t,here,gentle){
     t.cat=here
     t.kit.to=here?1:0
-    if(!here||reduce||gentle)return
-    t.kit.x=.25
-    smile(t,1500)
+    if(!here||reduce)return
+    if(!gentle){
+      t.kit.x=0;t.kit.v=5;smile(t,1500)
+      // The patch gives way when the cat lands on it.
+      after(330,()=>kick(t,-.2))
+    }else if(t.size.x<.5){
+      // Cats known from the start pop up once their patch lies there.
+      t.kit.to=0
+      after(300+(t.i%n+Math.floor(t.i/n))*26,()=>{if(t.cat){t.kit.to=1;t.kit.v=5;kick(t,.2);smile(t,900)}})
+    }
   }
   function fit(){
     const size=Math.min(1600,Math.round(root.clientWidth*Math.min(3,devicePixelRatio)))
@@ -443,7 +456,7 @@ export function makeBoard(root){
       kick(t,force);t.glow=Math.max(t.glow,force*1.7)
       if(spread&&!reduce)for(const v of tiles){
         const d=reach(i,v.i)
-        if(d&&d<spread)after(d*48,()=>kick(v,force*.32/d))
+        if(d&&d<spread)after(d*48,()=>kick(v,force*.5/d))
       }
       wake()
     },

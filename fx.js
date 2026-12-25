@@ -1,4 +1,4 @@
-import {reduce} from './render.js'
+import {reduce} from './motion.js'
 import {run} from './clock.js'
 import {makeAir} from './air.js'
 import {stamp as sprite,loaded} from './sprites.js'

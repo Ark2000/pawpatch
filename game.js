@@ -9,8 +9,10 @@ import {makeFx} from './fx.js'
 import {makeThread} from './thread.js'
 import {makeGarden} from './garden.js'
 import {nameOf,say,sayGroup} from './words.js'
+import {due} from './tutor.js'
 import puzzles from './levels.json'
-import {makeBoard,reduce,colors} from './render.js'
+import {makeBoard,colors} from './render.js'
+import {reduce,calm} from './motion.js'
 const $=q=>document.querySelector(q),root=$('#board'),board=makeBoard(root)
 const section=$('section'),modal=$('dialog'),key='pawpatch.v1'
 const fx=makeFx($('#fx'),$('.shell')),thread=makeThread($('#thread')),garden=makeGarden($('#garden'))
@@ -21,6 +23,7 @@ save.games??={}
 save.zh??=navigator.language.startsWith('zh')
 save.bgm??=75
 save.sfx??=100
+calm(!!save.still)
 function persist(){
   try{localStorage.setItem(key,JSON.stringify(save))}catch{}
 }
@@ -37,6 +40,7 @@ music=musicControl($('#music'),save,persist,t,audio.musicGain,slider)
 function slider(name,enabled){
   const input=$('#'+name)
   input.value=enabled?save[name]:0
+  input.style.setProperty('--at',input.value+'%')
   $('output[for="'+name+'"]').value=input.value+'%'
 }
 function soundLabels(){
@@ -66,6 +70,19 @@ $('#sfx').oninput=e=>{
   audio.volume();soundLabels();persist()
 }
 $('#sfx').onchange=()=>audio.touch(0)
+function motionLabel(){
+  $('#motion').setAttribute('aria-pressed',String(!save.still))
+  $('#motion').title=save.still?t('开启动画','Turn motion on'):t('关闭动画','Turn motion off')
+  $('#motionLabel').textContent=save.still?t('动画已关闭','Motion is off'):t('动画效果','Motion')
+}
+$('#motion').onclick=()=>{
+  save.still=!save.still
+  calm(save.still);motionLabel();persist()
+  if(save.still)return
+  cats.filter(i=>a[i]===2).forEach((i,k)=>board.hop(i,k*70,.4,1500))
+  const box=$('#motion').getBoundingClientRect()
+  fx.petals(box.left+21,box.top+21,8,44)
+}
 
 const ordered=ratings.map(r=>r.id)
 const number=id=>ordered.indexOf(id)+1
@@ -76,7 +93,7 @@ function difficulty(id){
 let index,p,n,a,cats,game,startTime,history=[],won=false,lost=false
 // `maybe` is a first tap on a hidden cat: shown as a mark, still undecided.
 let tints=[],open=new Set(),timers=[],notice,said=0,ptr,lastTap,pending,maybe=-1,focus=-1
-let lesson,stage,overlay,ending
+let lesson,stage,overlay,ending,teaching=false
 const answer=i=>cats[Math.floor(i/n)]===i
 const pan=i=>i%n/(n-1)*2-1
 const reach=(i,j)=>Math.hypot(i%n-j%n,Math.floor(i/n)-Math.floor(j/n))
@@ -116,7 +133,9 @@ function enter(i,replay=false,first=false){
   cats=p.cats.map((c,r)=>r*n+c)
   const given=p.given.map(r=>cats[r])
   game=save.games[i]??={}
-  if(replay||!game.cells)Object.assign(game,{cells:p.grid.flat().map((_,j)=>given.includes(j)?2:0),time:0,gold:{},completed:{},red:{},peak:0})
+  const fresh=replay||!game.cells
+  if(fresh)Object.assign(game,{cells:p.grid.flat().map((_,j)=>given.includes(j)?2:0),time:0,gold:{},completed:{},red:{},peak:0})
+  if(fresh)game.taught=i!==ordered[0]||!!save.taught
   game.red??={}
   a=game.cells
   a.forEach((v,j)=>{if(v===1&&answer(j))game.red[j]=true})
@@ -133,6 +152,7 @@ function enter(i,replay=false,first=false){
   history=[];lastTap=ptr=null;focus=-1
   startTime=performance.now()
   ending=null;section.classList.remove('over')
+  teaching=!won&&game.taught===false
   board.reset(p.grid,Object.fromEntries(cats.map((j,r)=>[j,given.includes(j)?0:1+(r*5+i)%6])))
   thread.reset(n*n)
   labels()
@@ -141,17 +161,17 @@ function enter(i,replay=false,first=false){
   if(!first)audio.unfold()
   if(won)celebrated()
   else if(reds()>=2)failRound()
+  else teach()
 }
 function labels(){
   dismiss()
   theme(n,t);fx.theme(n);audio.theme(n)
-  $('#mixer').title=$('#mixer').ariaLabel=t('调节音量','Volume')
+  $('#mixer').title=$('#mixer').ariaLabel=t('声音与动画','Sound and motion')
   $('#bgmLabel').textContent=t('背景音乐','Music')
   $('#sfxLabel').textContent=t('音效','Sound effects')
   music.musicTheme(n)
-  soundLabels()
+  soundLabels();motionLabel()
   document.documentElement.lang=save.zh?'zh-CN':'en'
-  $('#rule').textContent=t('每行、每列、每种颜色各一只猫，斜角也要隔开','One cat per row, column and color. No touching, even diagonally.')
   $('#lang').textContent=t('EN','中文')
   $('#level').textContent=t('第 '+number(index)+' 关','Level '+number(index))
   $('#levels').title=difficulty(index)
@@ -159,21 +179,24 @@ function labels(){
   $('#undo span').textContent=t('撤销','Undo')
   $('#reset span').textContent=t('重来','Reset')
   $('#hint span').textContent=t('提示','Hint')
+  $('#skip').textContent=t('跳过教学','Skip')
   $('#help').ariaLabel=t('玩法说明','How to play')
   $('#close').ariaLabel=t('关闭','Close')
   message()
   ending?.()
+  if(teaching)teach()
 }
 // Each line stays long enough to be read. Only the latest one waits its turn.
 function message(text,urgent=false){
+  if(teaching)return
   clearTimeout(notice)
   const now=performance.now()
   if(text&&!urgent&&now-said<1200){notice=setTimeout(()=>message(text),said+1200-now);return}
   said=text?now:0
   const note=$('#note'),next=text||(reds()
     ? t('再遇到一个红叉，这块拼布就要重新铺','One more red × and this quilt starts over')
-    : t('单击或滑动打叉 · 双击或长按找猫','Tap or drag to cross out · Double-tap or hold for a cat'))
-  if(note.textContent!==next&&!reduce)note.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:260,easing:'ease-out'})
+    : '')
+  if(note.textContent!==next&&!reduce)note.animate([{opacity:0,transform:'translateY(9px) scale(.86)'},{opacity:1,transform:'none'}],{duration:380,easing:'cubic-bezier(.3,2,.5,1)'})
   note.textContent=next
   if(text)notice=setTimeout(()=>message(),3000)
 }
@@ -198,6 +221,7 @@ function paint(lag,gentle){
   $('#score').textContent=a.filter(v=>v===2).length+' / '+n
   $('#undo').disabled=won||!history.length
   render(lag,gentle);persist()
+  if(teaching&&!gentle)teach()
 }
 // Every settled square is one stitch in the seam and one stroke for the cats.
 const strokes=8
@@ -246,7 +270,10 @@ function celebrate(done,start=110){
     for(const j of cells){
       const when=at+reach(cat,j)*62
       if(open.has(j))later(when,()=>board.twirl(j))
-      else if(!lag.has(j))lag.set(j,when)
+      else if(!lag.has(j)){
+        lag.set(j,when)
+        later(when+70,()=>{const [px,py,u]=spot(j);fx.sparks(px,py,3,u)})
+      }
     }
     const slot=garden.next(),to=slot.at
     fx.seed([x,y],to,(at+140)/1000,()=>{slot.up();audio.sprout(to[0]/innerWidth*2-1)})
@@ -275,14 +302,14 @@ function react(i,way=0){
       audio.gold(pan(i));buzz([14,30,22])
       board.pop(i,.4,2.2);fx.gust(2)
       fx.sparks(x,y,10,u);fx.petals(x,y,4,u)
-    }else{audio.mark(pan(i),flow,way);board.pop(i,.24)}
+    }else{audio.mark(pan(i),flow,way);board.pop(i,.3)}
   }else if(color===ink.green){
     audio.mark(pan(i),flow,way);buzz(9)
-    board.pop(i,.26)
+    board.pop(i,.32)
     fx.petals(x,y,way?2:3,u)
   }else{
     audio.guess(pan(i),way);buzz(6)
-    board.pop(i,.17)
+    board.pop(i,.22)
   }
 }
 function cross(i,way){
@@ -373,6 +400,7 @@ function failRound(){
 }
 function lockRed(i){
   maybe=-1
+  if(teaching){render();teach(true);return}
   game.red[i]=true
   a[i]=1
   audio.oops(pan(i));buzz(28)
@@ -439,6 +467,8 @@ root.onpointerdown=e=>{
   if(lastTap&&!again)commitTap()
   if(lost)return
   dismiss()
+  if(teaching&&!again&&!lessonAllows(i)){board.pop(i,.1);teach(true);return}
+  pointer.hidden=true
   root.setPointerCapture(e.pointerId)
   focus=i
   ptr={id:e.pointerId,i,prev:i,at}
@@ -482,7 +512,7 @@ root.onpointerdown=e=>{
   },500)
 }
 function sweep(i,way){
-  if(i<0||a[i]===2||game.red[i])return
+  if(i<0||a[i]===2||game.red[i]||teaching&&!lessonAllows(i))return
   if(ptr.mode===0){
     if(a[i]!==1||proven(i))return
   }else{
@@ -569,7 +599,7 @@ root.onpointerup=e=>{
 }
 root.onkeydown=e=>{
   const moves={ArrowRight:1,ArrowLeft:-1,ArrowUp:-n,ArrowDown:n}
-  if(won||ptr)return
+  if(won||ptr||teaching&&(e.key==='Enter'||e.key===' ')&&!lessonAllows(focus))return
   commitTap()
   if(lost)return
   dismiss()
@@ -586,12 +616,17 @@ root.onkeydown=e=>{
   e.preventDefault();board.focus(focus,-1)
 }
 
-function show(title,html,action,fn){
+function show(title,html,action,fn,other,also){
   commitTap()
   dismiss()
   $('dialog h2').textContent=title
   $('article').innerHTML=html+(action?'<button class="go">'+action+'</button>':'')
   if(action)$('article .go').onclick=fn
+  if(other){
+    const button=document.createElement('button')
+    button.textContent=other;button.onclick=also;button.className='other'
+    $('article').append(button)
+  }
   modal.showModal()
 }
 // Finished levels show their own colors, so the list grows into a big quilt.
@@ -625,7 +660,7 @@ $('#levels').onclick=list
 $('#lang').onclick=()=>{save.zh=!save.zh;labels();persist()}
 $('#help').onclick=()=>show(t('怎么玩？','How to play'),t(
   '<p>每行、每列、每种颜色各藏着一只猫。猫咪之间要隔开，斜角也算相邻。</p><p>单击格子打叉，再点一次擦掉，按住滑动可以连着打。双击或长按就能抱出猫咪。奶油色的猫是已知线索。</p><p><b>绿叉</b>由找到的猫直接排除。<b>金叉</b>来自你自己的推理：先亲手标出排除项，再用绿叉和金叉往下推。<b>棕叉</b>是猜测，猜对了会自己变绿。</p><p>一只猫的整行、整列、身边一圈或整块颜色都标好，就会开花，金叉会开成金花。每 8 次好操作，猫咪呼噜一次。猫咪可以随时摸。</p><p><b>红叉</b>说明那格藏着猫，双击抱出来就好。一局里出现两个红叉，就重新铺这块拼布。</p>',
-  '<p>One cat hides in each row, column and color. Cats never touch, even diagonally.</p><p>Tap to cross a square out, tap again to erase, drag to cross out several. Double-tap or hold to pick up a cat. Cream cats are clues.</p><p><b>Green</b> crosses follow from cats you know. <b>Gold</b> ones come from your own reasoning: mark the exclusions first, then build on green and gold. <b>Brown</b> ones are guesses, and turn green when they prove right.</p><p>Finish a cat’s row, column, surroundings or patch and it blooms. Gold crosses become golden flowers. Every 8 good moves earn a purr. Pet the cats whenever you like.</p><p>A <b>red</b> cross means a cat is hiding there. Double-tap to pick it up. Two red crosses in one round, and the quilt starts over.</p>'),t('开始吧','Let’s play'),()=>modal.close())
+  '<p>One cat hides in each row, column and color. Cats never touch, even diagonally.</p><p>Tap to cross a square out, tap again to erase, drag to cross out several. Double-tap or hold to pick up a cat. Cream cats are clues.</p><p><b>Green</b> crosses follow from cats you know. <b>Gold</b> ones come from your own reasoning: mark the exclusions first, then build on green and gold. <b>Brown</b> ones are guesses, and turn green when they prove right.</p><p>Finish a cat’s row, column, surroundings or patch and it blooms. Gold crosses become golden flowers. Every 8 good moves earn a purr. Pet the cats whenever you like.</p><p>A <b>red</b> cross means a cat is hiding there. Double-tap to pick it up. Two red crosses in one round, and the quilt starts over.</p>'),t('开始吧','Let’s play'),()=>modal.close(),t('再看一遍教学','Replay the tutorial'),()=>{save.taught=false;enter(ordered[0],true)})
 $('#undo').onclick=()=>{
   if(!history.length||won||lost||ptr)return
   dismiss()
@@ -637,6 +672,53 @@ $('#undo').onclick=()=>{
   a=game.cells=prev;restoreRed();paint()
 }
 $('#reset').onclick=()=>show(t('重新铺一块？','Lay it out again?'),'<p>'+t('这一局的标记都会清空，红叉也一起清掉。','All marks in this round are cleared, red ones too.')+'</p>',t('重来','Reset'),()=>enter(index,true))
+// The first level explains itself: a glow on the squares, a line of text and a
+// paw that shows the gesture. Other squares wait until the lesson is over.
+const pointer=document.createElement('i')
+pointer.className='hand';pointer.hidden=true
+let guiding
+const lessonAllows=i=>due(a,t)?.left.includes(i)
+function teach(again=false){
+  clearTimeout(guiding)
+  const step=teaching&&!won&&due(a,t)
+  section.classList.toggle('teaching',!!step)
+  if(!step){
+    if(teaching){
+      teaching=false;game.taught=save.taught=true;persist()
+      $('#note').classList.remove('coaching');glow.remove()
+      message(t('学会啦！剩下两只交给你，卡住了就点提示','You’ve got it! Two cats are left for you. Tap Hint if you get stuck'),true)
+    }
+    glow.remove()
+    return
+  }
+  const {left,why,way,text,k,count}=step,note=$('#note')
+  if(!glow.isConnected)root.append(glow)
+  glow.style.gridTemplateColumns='repeat('+n+',1fr)'
+  if(glow.childElementCount!==n*n+1)glow.replaceChildren(...Array.from({length:n*n},()=>document.createElement('i')),pointer)
+  for(let j=0;j<n*n;j++)glow.children[j].className=left.includes(j)?'target':why.includes(j)?'source':''
+  if(note.dataset.step!==String(k)&&!reduce)note.animate([{opacity:0,transform:'translateY(9px) scale(.86)'},{opacity:1,transform:'none'}],{duration:420,easing:'cubic-bezier(.3,2,.5,1)'})
+  note.dataset.step=k;note.classList.add('coaching');note.textContent=text
+  $('#steps').style.setProperty('--done',(k+(way==='tap'?1-left.length/step.cells.length:0))/count)
+  // The paw shows up again whenever the hand of the player rests.
+  if(again)bump(note,'scale(1.04)')
+  pointer.hidden=true
+  guiding=setTimeout(()=>{
+    if(ptr||!teaching)return
+    const from=left[0],to=way==='slide'?left.filter(j=>j%n===from%n?j>from:Math.floor(j/n)===Math.floor(from/n)&&j>from).pop()??from:from
+    const place=(name,j)=>{pointer.style.setProperty('--x'+name,(j%n+.5)*100/n+'%');pointer.style.setProperty('--y'+name,(Math.floor(j/n)+.5)*100/n+'%')}
+    place('0',from);place('1',to)
+    pointer.style.width=100/n*1.9+'%'
+    pointer.className='hand '+(way==='slide'&&to===from?'tap':way);pointer.hidden=false
+  },again?250:k?900:1100)
+}
+const glow=document.createElement('div')
+glow.className='overlay lesson';glow.setAttribute('aria-hidden','true')
+$('#skip').onclick=()=>{
+  if(!teaching)return
+  audio.click()
+  teaching=false;game.taught=save.taught=true
+  $('#note').classList.remove('coaching');teach();message();persist()
+}
 function dismiss(){
   if(!lesson)return
   overlay.remove()
@@ -661,7 +743,7 @@ function explain(){
   $('#hint span').textContent=stage===3?t('收起','Close'):t('继续','More')
 }
 $('#hint').onclick=()=>{
-  if(lost||won||ptr)return
+  if(lost||won||ptr||teaching)return
   commitTap()
   if(lost)return
   audio.click()

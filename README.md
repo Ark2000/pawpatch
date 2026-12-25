@@ -10,7 +10,7 @@ Run `npm ci`, then `npm run build` to rebuild the bundle. GitHub Pages serves `d
 
 ## Feedback
 
-Every move answers on press, in sound and in motion.
+Every move answers on press, in sound and in motion. Cats, flowers and crosses pop out of the cloth on loose springs. The sound panel has a switch for players who prefer things to stay still. The system setting for reduced motion is left aside, because it is often a side effect of other settings.
 
 | Move | Answer |
 | --- | --- |
@@ -22,6 +22,8 @@ Every move answers on press, in sound and in motion.
 | Last cat | The cats sing a rising line and the board becomes a toy |
 
 Rewards are never taken back within a round, except that undoing a mark folds its flowers. Cats can be petted at any time. Time is saved but never shown. A mark on a hidden cat turns red and stays for the round. The second one ends the round.
+
+The first level teaches the rules move by move (`tutor.js`). It can be skipped, and replayed from the help. After that the screen stays free of instructions.
 
 After 75 seconds without input the cats nap and nothing is drawn.
 
@@ -47,8 +49,9 @@ Every landscape, plant, cloud and petal is modelled and rendered with Blender. T
 | `bits.py` | Plants, petals, hearts, butterflies, clouds and smoke |
 | `board.py` | Patches, crosses and the flowers on the board |
 | `cats.py` | The cats, their tails and eyes |
+| `ui.py` | Cloth for buttons, labels, dialogs and the frame, the felt heart, sewing buttons and paws |
 
-`art/models/` holds the same models as `.blend` files that open directly in Blender: `scenes/` with the landscapes, `cats/`, `board/`, `bits/`, and `models.blend` with every object of the landscapes on one table. Their fur and grass are thinned to keep the files small. The scripts produce the full density. Every script accepts `--save` to write a `.blend` file instead of a picture.
+`art/models/` holds the same models as `.blend` files that open directly in Blender: `scenes/` with the landscapes, `cats/`, `board/`, `bits/`, `ui/`, and `models.blend` with every object of the landscapes on one table. Their fur and grass are thinned to keep the files small. The scripts produce the full density. Every script accepts `--save` to write a `.blend` file instead of a picture.
 
 ```sh
 bash art/some.sh out 1 128 6-tall 6-wide     # render landscapes
@@ -57,8 +60,12 @@ python art/pack.py out out/bits              # write docs/art and the atlas
 bash art/run.sh board.py out/board           # render the pieces of the board
 bash art/run.sh cats.py out/cats             # render the cats
 python art/quilt.py out/board out/cats       # write docs/art/quilt.webp
+bash art/run.sh ui.py out/ui                 # render the interface
+python art/cloth.py out/ui out/cats          # write docs/art/ui
 bash art/run.sh scenes.py out 6 tall --save  # write out/6-tall.blend
 ```
+
+The cloth of the interface is stored as light and shade only. The style sheet lays it over any color, so buttons and frame follow the theme.
 
 A render also records where lamps, chimneys and sails ended up (`art/spots.json`), so `air.js` can bring them to life.
 
