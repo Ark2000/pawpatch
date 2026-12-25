@@ -36,7 +36,7 @@ function stampOf(color){
 // The air passes behind `solid`, the frame of the board.
 export function makeFx(canvas,solid){
   const ctx=canvas.getContext('2d'),meadow=document.querySelector('.meadow'),sky=makeAir(float,()=>land)
-  let bits=[],last=0,drawn=0,scale=1,hold,air=airs[0],used=[],box,around,land
+  let bits=[],last=0,drawn=0,scale=1,hold,air=airs[0],used=[],near=false,box,under,land
   function fit(){
     scale=Math.min(2,devicePixelRatio)
     canvas.width=Math.round(innerWidth*scale);canvas.height=Math.round(innerHeight*scale)
@@ -44,10 +44,9 @@ export function makeFx(canvas,solid){
   }
   function measure(){
     const m=meadow.getBoundingClientRect()
-    land={x:m.x,y:m.y,w:m.width,h:m.height}
-    box=solid.getBoundingClientRect();around=new Path2D()
-    around.rect(-99,-99,innerWidth+198,innerHeight+198)
-    around.roundRect(box.x,box.y,box.width,box.height+8,box.width*.06)
+    land={x:m.x,y:m.y,w:m.width,h:m.height,wide:innerWidth,high:innerHeight}
+    box=solid.getBoundingClientRect();under=new Path2D()
+    under.roundRect(box.x,box.y,box.width,box.height+8,box.width*.06)
   }
   const wake=()=>run(draw)
   addEventListener('resize',()=>{fit();wake()});fit()
@@ -72,21 +71,17 @@ export function makeFx(canvas,solid){
     for(const [l,t,r,b] of used)ctx.clearRect(l-1,t-1,r-l+2,b-t+2)
     used=[]
   }
-  // Something in the air. It is cut where it meets the board.
-  function float(image,x,y,w,h,turn,alpha){
+  // Something in the air. What falls on the board is taken out afterwards.
+  function float(name,x,y,w,h,turn,alpha){
     const r=Math.max(w,h)*.71
-    if(x+r<0||x-r>innerWidth||y+r<0||y-r>innerHeight)return
+    if(x+r<0||x-r>land.wide||y+r<0||y-r>land.high)return
     if(x-r>box.left&&x+r<box.right&&y-r>box.top&&y+r<box.bottom)return
-    const near=x+r>box.left&&x-r<box.right&&y+r>box.top&&y-r<box.bottom+8
+    if(x+r>box.left&&x-r<box.right&&y+r>box.top&&y-r<box.bottom+8)near=true
     cover(x,y,r)
-    ctx.setTransform(scale,0,0,scale,0,0)
-    if(near){ctx.save();ctx.clip(around,'evenodd')}
-    ctx.translate(x,y)
-    if(turn)ctx.rotate(turn)
+    const c=turn?Math.cos(turn)*scale:scale,s=turn?Math.sin(turn)*scale:0
+    ctx.setTransform(c,s,-s,c,x*scale,y*scale)
     ctx.globalAlpha=alpha
-    if(typeof image==='string')sprite(ctx,image,-w/2,-h/2,w,h)
-    else ctx.drawImage(image,-w/2,-h/2,w,h)
-    if(near)ctx.restore()
+    sprite(ctx,name,-w/2,-h/2,w,h)
   }
   // When the air is full, new petals are left out. Seeds always get through.
   function add(bit){
@@ -95,7 +90,7 @@ export function makeFx(canvas,solid){
     wake()
   }
   function stamp(name,color,x,y,size,turn,alpha,squash=1){
-    if(alpha<=0||y<-40||y>innerHeight+40)return
+    if(alpha<=0||y<-40||y>land.high+40)return
     const c=Math.cos(turn)*size*scale,s=Math.sin(turn)*size*scale
     cover(x,y,size*1.8)
     ctx.setTransform(c*squash,s*squash,-s,c,x*scale,y*scale)
@@ -111,7 +106,13 @@ export function makeFx(canvas,solid){
     last=drawn=now
     wipe()
     if(!reduce)sky.step(dt)
+    near=false
     sky.paint(reduce)
+    if(near){
+      ctx.setTransform(scale,0,0,scale,0,0);ctx.globalAlpha=1
+      ctx.globalCompositeOperation='destination-out';ctx.fill(under)
+      ctx.globalCompositeOperation='source-over'
+    }
     for(const b of bits){
       if(b.delay>0){b.delay-=dt;continue}
       b.age+=dt

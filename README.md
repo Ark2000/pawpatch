@@ -4,7 +4,7 @@
 
 Find exactly one cat per row, column and colored patch. Cats cannot touch, even diagonally. Tap or drag to mark exclusions, and tap a guess again to erase it. Double-tap, hold or right-click to find a cat. Use the level button to pick any of 100 puzzles. Progress stays in the current browser.
 
-Built with Three.js. The board uses instanced meshes, shared geometry and on-demand drawing. A Canvas fallback supports browsers without WebGL 2.
+The board is a plain canvas with pictures rendered in Blender: woven patches, embroidered crosses, felt flowers and furry cats. No WebGL and no libraries are needed.
 
 Run `npm ci`, then `npm run build` to rebuild the bundle. GitHub Pages serves `docs/`. Bump the `?v=` numbers in `docs/index.html` when the bundle or the stylesheet changes. Use `python verify.py` to independently check the shipped puzzles. `python levels.py` regenerates the puzzle set. Changing the set requires migrating saved progress.
 
@@ -32,7 +32,7 @@ A phone should not get warm from this game, and it must not look any poorer for 
 - `clock.js` is the only frame loop, so everything that moves shares its frames.
 - The landscapes are pictures, so their detail costs nothing while playing.
 - Clouds, petals, smoke, lamps and particles (`air.js`, `fx.js`) share one canvas. Each shape is painted once and then stamped, and only the area around it is redrawn. Endless CSS animations are avoided, because the browser recalculates their styles on every frame of the game.
-- Meshes leave out faces the camera never sees (`shapes.js`).
+- The board (`render.js`) scales its pictures once to the exact size of a square, and then repaints only the squares that change.
 - Nature sounds are recorded once per theme. The beds loop after different times and calls come at random, so a scene never audibly repeats.
 
 ## Pictures
@@ -46,7 +46,8 @@ Every landscape, plant, cloud and petal is modelled and rendered with Blender. T
 | `props.py` | Houses, trees, animals and all other objects |
 | `scenes.py` | The seven scenes, each composed for tall and for wide windows |
 | `bits.py` | Plants, petals, hearts, butterflies, clouds and smoke |
-| `cats.py` | The cats |
+| `board.py` | Patches, crosses and the flowers on the board |
+| `cats.py` | The cats, their tails and eyes |
 
 `art/models/` holds the same scenes as `.blend` files that open directly in Blender, plus `models.blend` with every object on one table. Their fur and grass are thinned to keep the files small. The scripts produce the full density.
 
@@ -54,6 +55,9 @@ Every landscape, plant, cloud and petal is modelled and rendered with Blender. T
 bash art/some.sh out 1 128 6-tall 6-wide     # render landscapes
 bash art/run.sh bits.py out/bits             # render the small pictures
 python art/pack.py out out/bits              # write docs/art and the atlas
+bash art/run.sh board.py out/board           # render the pieces of the board
+bash art/run.sh cats.py out/cats             # render the cats
+python art/quilt.py out/board out/cats       # write docs/art/quilt.webp
 bash art/run.sh scenes.py out 6 tall --save  # write out/6-tall.blend
 ```
 

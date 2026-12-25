@@ -51,8 +51,8 @@ def paint(coat,p,part,rng):
     if kind=='points':
         c=mix(c,stripe,(1-smooth(.35,1.15,oval(0,-.03,.2,.2)+wob*4))*.8*front)
         if part in('ear','paw','tail'):c=np.repeat(stripe[None],len(p),0)
-    if kind=='mask':m=1-smooth(.86,1.06,oval(0,-.15,.262,.215)+wob*3);m=np.maximum(m,(1-smooth(.8,1.15,oval(0,.06,.05,.17)+wob*4))*(z<.2))
-    else:m=1-smooth(.82,1.1,oval(0,-.15,.225,.155)+wob*3)
+    if kind=='mask':m=1-smooth(.86,1.06,oval(0,-.19,.262,.255)+wob*3);m=np.maximum(m,(1-smooth(.8,1.15,oval(0,.06,.05,.17)+wob*4))*(z<.2))
+    else:m=1-smooth(.82,1.1,oval(0,-.21,.235,.215)+wob*3)
     if kind!='points':c=mix(c,milk,m*front*(part!='ear'))
     if part=='paw' and kind!='points':c=np.repeat(milk[None],len(p),0)
     if part!='ear':
@@ -74,6 +74,7 @@ def studio(ortho=1.1,size=640,samples=256):
     world((1,.95,.92),.95)
     light((-2.2,-3.2,3.4),(0,0,0),135,1.6,(1,.965,.9))
     light((2.6,-3,-1.6),(0,0,0),46,3,(1,.88,.82))
+    light((.2,-5,-.8),(0,0,-.1),46,2.4,(1,.93,.85))
     light((.6,2.4,2.6),(0,0,0),70,1.5,(1,.95,.88))
     return s
 
@@ -85,7 +86,8 @@ def cat(coat,path):
     rng=np.random.default_rng(7);studio();fur=hairy(.5,.12)
     skin=material(coat['fur'],.9)
     v,f=ball((0,0,-.03),(.385,.285,.325),96,body)
-    mesh(v,f,material(np.clip(rgb(coat['fur'])*.55,0,1),1))
+    # The skin has the colors of the fur, because it shows between the hairs.
+    mesh(v,f,material(0xffffff,1,tint='tint'),paint(coat,v,'body',rng)*.6)
     def long(p):
         face=np.exp(-((p[:,0]/.2)**2+((p[:,2]+.03)/.17)**2))*(p[:,1]<0)
         return .046-.03*face+.012*smooth(-.1,-.3,p[:,2])
@@ -99,7 +101,7 @@ def cat(coat,path):
         inside=(1-smooth(.8,1.06,np.hypot(q[:,0]/(.074*taper),(q[:,2]+.02)/.112)))*(n[:,1]<-.2)
         c=mix(c,pink*.95+.05,inside*.92)
         hair(r,unit(n+rng.normal(size=r.shape)*.22+np.array([s*.15,0,.5])),(.024-.013*inside)*(.7+.6*rng.random(len(r))),c,fur,.0019,5)
-        w,g=ball((s*.17,-.205,-.322),(.092,.095,.07),40);mesh(w,g,material(milk*.7,1))
+        w,g=ball((s*.17,-.205,-.322),(.092,.095,.07),40);mesh(w,g,material((rgb(coat['stripe']) if coat['kind']=='points' else milk)*.8,1))
         coatof(coat,w,g,17000,.02,'paw',rng,fur,.2)
         for k in (-1,0,1):
             t,g2=tube(spline([(s*.17+k*.031,-.312,-.3),(s*.17+k*.032,-.318,-.325),(s*.17+k*.031,-.306,-.352)],12),.0045,8);mesh(t,g2,material(rgb(0xc99a86) if coat['kind']!='points' else dark,.9))

@@ -31,6 +31,14 @@ for shape in('tall','wide'):sheet.append(('sails-'+shape,clean(Image.open(f'{lan
 for f in glob.glob(bits+'/*.png'):
     name=os.path.basename(f)[:-4]
     if not name.startswith('plant'):sheet.append((name,clean(Image.open(f))))
+# Light: soft glows, a glint, the ray of the lighthouse and a shooting star.
+def light(w,h,color,strength):
+    y,x=np.mgrid[0:h,0:w]+.5;a=np.zeros((h,w,4));a[...,:3]=color;a[...,3]=np.clip(strength(x,y),0,1)*255;return Image.fromarray((a+.5).astype(np.uint8))
+def soft(x,y):return np.interp(np.hypot(x-48,y-48)/48,[0,.18,.45,.75,1],[1,.72,.24,.06,0])
+for name,color in(('warm',(255,214,120)),('pale',(255,247,214)),('fire',(255,170,70))):sheet.append(('glow-'+name,light(96,96,color,soft)))
+sheet.append(('glint',light(64,64,(255,253,240),lambda x,y:(1-(np.sqrt(np.abs(x-32)/31)+np.sqrt(np.abs(y-32)/31)))*9)))
+sheet.append(('ray',light(256,96,(255,240,190),lambda x,y:.62*(1-x/256)*np.clip((2+x*.148-np.abs(y-48))/(3+x*.05)+.5,0,1)*np.clip(x/6,0,1))))
+sheet.append(('streak',light(256,16,(255,250,225),lambda x,y:.95*x/256*np.clip(.6+x*.0105-np.abs(y-8),0,1)*np.clip((254-x)/3,0,1))))
 sheet.sort(key=lambda s:(-s[1].height,s[0]));x=y=tall=0;at={};page=Image.new('RGBA',(1536,2048))
 for name,im in sheet:
     if x+im.width>1536:x=0;y+=tall+2;tall=0

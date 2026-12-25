@@ -146,7 +146,7 @@ function enter(i,replay=false,first=false){
   history=[];lastTap=ptr=null;focus=-1
   startTime=performance.now()
   ending=null;section.classList.remove('over')
-  board.reset(p.grid,Object.fromEntries(cats.map((j,r)=>[j,given.includes(j)?0:1+(r*3+i)%4])))
+  board.reset(p.grid,Object.fromEntries(cats.map((j,r)=>[j,given.includes(j)?0:1+(r*5+i)%6])))
   thread.reset(n*n)
   labels()
   garden.set(n,Object.keys(game.completed).length,index)
