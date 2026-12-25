@@ -21,7 +21,6 @@ save.games??={}
 save.zh??=navigator.language.startsWith('zh')
 save.bgm??=75
 save.sfx??=100
-save.nature??=60
 function persist(){
   try{localStorage.setItem(key,JSON.stringify(save))}catch{}
 }
@@ -41,23 +40,17 @@ function slider(name,enabled){
   $('output[for="'+name+'"]').value=input.value+'%'
 }
 function soundLabels(){
-  for(const [id,name,on,zh,en] of [['sound','sfx',!save.muted,'音效','effects'],['wild','nature',!save.quiet,'自然声','nature sounds']]){
-    slider(name,on)
-    const button=$('#'+id)
-    button.setAttribute('aria-pressed',String(on))
-    button.ariaLabel=t(zh,en)
-    button.title=on?t('关闭'+zh,'Mute '+en):t('开启'+zh,'Play '+en)
-  }
+  const on=!save.muted,button=$('#sound')
+  slider('sfx',on)
+  button.setAttribute('aria-pressed',String(on))
+  button.ariaLabel=t('音效','effects')
+  button.title=on?t('关闭音效','Mute effects'):t('开启音效','Play effects')
 }
 $('#sound').onclick=()=>{
   save.muted=!save.muted
   audio.volume();soundLabels();persist()
   if(save.muted)audio.stop()
   else audio.touch(0)
-}
-$('#wild').onclick=()=>{
-  save.quiet=!save.quiet
-  audio.unlock();audio.volume();soundLabels();persist()
 }
 $('#bgm').oninput=e=>{
   const value=e.target.valueAsNumber
@@ -73,12 +66,6 @@ $('#sfx').oninput=e=>{
   audio.volume();soundLabels();persist()
 }
 $('#sfx').onchange=()=>audio.touch(0)
-$('#nature').oninput=e=>{
-  const value=e.target.valueAsNumber
-  if(value)save.nature=value
-  save.quiet=!value
-  audio.volume();soundLabels();persist()
-}
 
 const ordered=ratings.map(r=>r.id)
 const number=id=>ordered.indexOf(id)+1
@@ -161,7 +148,6 @@ function labels(){
   $('#mixer').title=$('#mixer').ariaLabel=t('调节音量','Volume')
   $('#bgmLabel').textContent=t('背景音乐','Music')
   $('#sfxLabel').textContent=t('音效','Sound effects')
-  $('#natureLabel').textContent=t('自然声','Nature')
   music.musicTheme(n)
   soundLabels()
   document.documentElement.lang=save.zh?'zh-CN':'en'

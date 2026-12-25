@@ -33,7 +33,6 @@ A phone should not get warm from this game, and it must not look any poorer for 
 - The landscapes are pictures, so their detail costs nothing while playing.
 - Clouds, petals, smoke, lamps and particles (`air.js`, `fx.js`) share one canvas. Each shape is painted once and then stamped, and only the area around it is redrawn. Endless CSS animations are avoided, because the browser recalculates their styles on every frame of the game.
 - The board (`render.js`) scales its pictures once to the exact size of a square, and then repaints only the squares that change.
-- Nature sounds are recorded once per theme. The beds loop after different times and calls come at random, so a scene never audibly repeats.
 
 ## Pictures
 
@@ -65,9 +64,9 @@ A render also records where lamps, chimneys and sails ended up (`art/spots.json`
 
 ## Sound
 
-Only the meow is a recording. Notes, purrs, the room and the nature sounds are synthesized (`voices.js`, `nature.js`, mixed in `sound.js`). `tune.js` lists the tempo and roots of each music loop, so notes follow the chord that is playing. Replacing a loop requires updating its entry there.
+Only the meow is a recording. Notes, purrs and the room are synthesized (`voices.js`, mixed in `sound.js`). `tune.js` lists the tempo and roots of each music loop, so notes follow the chord that is playing. Replacing a loop requires updating its entry there.
 
-The header mixer saves separate levels for music, effects and nature (75%, 100% and 60% by default). Tap an icon to mute or restore its level. Music starts on load when allowed, otherwise on the first interaction.
+The header mixer saves separate levels for music and effects (75% and 100% by default). Tap an icon to mute or restore its level. Music starts on load when allowed, otherwise on the first interaction.
 
 ## Reasoning and progression
 
@@ -75,6 +74,6 @@ Hint advances through four prompts, from an area of interest to an explained mov
 
 The level picker groups boards by difficulty. Save keys always refer to the original level ID. Each of the five bands contains 20 boards. Ratings estimate complexity using the hardest technique, consecutive deduction waves, opportunities to progress, board size and patch boundaries. They are heuristic and have not been calibrated against player data.
 
-Board sizes 5 through 11 each have their own palette, scenery, flowers, instrument, nature sounds and music loop.
+Board sizes 5 through 11 each have their own palette, scenery, flowers, instrument and music loop.
 
 Run `npm test` to verify the solutions, markings, finished groups, the tune and both hint languages. The build recomputes `difficulty.json`. The generator filters its candidate pool with the same rules, excluding boards that stall without guessing.

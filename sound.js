@@ -1,7 +1,6 @@
 import meow from './sfx/cat.wav'
 import {tone,purr,room} from './voices.js'
 import {scale,near,voice,melody} from './tune.js'
-import {nature} from './nature.js'
 
 // No partial goes above 9 kHz, so half the usual sample rate is plenty.
 const middle=74,mewHz=780,noteRate=24000
@@ -11,16 +10,15 @@ const Context=globalThis.AudioContext||globalThis.webkitAudioContext
 // `song` reports the position in the current track, so notes follow its chords.
 // `make` lets tests render the same graph offline.
 export function sound(settings,song=()=>0,make=()=>new Context({latencyHint:'interactive'})){
-  let ctx,effects,space,wild,mew,rumble,scenery,size=5
+  let ctx,effects,space,mew,rumble,furnished=false,size=5
   const active=new Set(),notes=new Map(),tune=melody()
 
   function build(){
     try{ctx=make()}catch{return}
     const squeeze=ctx.createDynamicsCompressor()
     squeeze.threshold.value=-16;squeeze.ratio.value=5;squeeze.attack.value=.004;squeeze.release.value=.18
-    effects=ctx.createGain();wild=ctx.createGain();space=ctx.createGain()
+    effects=ctx.createGain();space=ctx.createGain()
     effects.connect(squeeze).connect(ctx.destination)
-    wild.connect(ctx.destination)
     volume()
     // The first touch should sound at once. The rest can follow a moment later.
     setTimeout(furnish,120)
@@ -32,12 +30,10 @@ export function sound(settings,song=()=>0,make=()=>new Context({latencyHint:'int
     hall.buffer=buffer
     tail.gain.value=.34
     space.connect(hall).connect(tail).connect(effects)
-    scenery=nature(ctx,wild)
-    surround();warm()
+    furnished=true;warm()
   }
-  const surround=()=>scenery?.(settings.quiet?0:size)
   function unlock(force=false){
-    if(!Context||(settings.muted&&settings.quiet&&!ctx&&!force))return
+    if(!Context||(settings.muted&&!ctx&&!force))return
     if(!ctx)build()
     if(ctx&&ctx.state!=='running'&&!document.hidden)ctx.resume?.().catch(()=>{})
   }
@@ -52,8 +48,6 @@ export function sound(settings,song=()=>0,make=()=>new Context({latencyHint:'int
   function volume(){
     if(!ctx)return
     effects.gain.setTargetAtTime(settings.muted?0:settings.sfx/100,ctx.currentTime,.01)
-    wild.gain.setTargetAtTime(settings.quiet?0:(settings.nature/100)**1.4,ctx.currentTime,.05)
-    surround()
   }
   function stop(){
     for(const source of active)try{source.stop()}catch{}
@@ -141,10 +135,10 @@ export function sound(settings,song=()=>0,make=()=>new Context({latencyHint:'int
   return {
     unlock,stop,volume,
     // Opening the audio device can stall, so do it before the first touch.
-    prepare(){if(Context&&!ctx&&!(settings.muted&&settings.quiet))build()},
+    prepare(){if(Context&&!ctx&&!settings.muted)build()},
     theme(n){
       size=n;tune.rest()
-      if(scenery){surround();warm()}
+      if(furnished)warm()
     },
     // A proven mark plays the tune. Sliding runs up or down the scale.
     mark(pan,flow,way){
