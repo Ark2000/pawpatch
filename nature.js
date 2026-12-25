@@ -1,10 +1,10 @@
 import {scale} from './tune.js'
 import {room} from './voices.js'
-// Quiet scenery for the ears. Noise beds move with slow oscillators of
-// unrelated periods, and calls are sparse. Each scene is recorded once into a
-// loop of three quarters of a minute, because playing a loop costs a phone far
-// less than running all those filters without end.
-const rate=24000,long=46,fold=3
+// Quiet scenery for the ears. Noise beds move with slow oscillators, and each
+// one loops after a different time. Calls are sparse and come at random. So a
+// scene never audibly repeats, although everything in it is recorded once.
+// Playing recordings costs a phone far less than running all those filters.
+const rate=24000,fold=3,longs=[29,23,31,19,26]
 const Offline=globalThis.OfflineAudioContext
 const between=(a,b)=>a+Math.random()*(b-a)
 
@@ -48,42 +48,41 @@ const scenes=[
   {level:1.07,beds:[['lowpass',420,.5,.42,190,11.3,.75]],loops:[[crickets,5,.05],[crickets,7,.028]],calls:[['owl',19,43]]}
 ]
 
-function compose(ctx,size){
-  const {level,beds,loops=[],calls:list}=scenes[size-5]
-  const out=ctx.createGain(),far=ctx.createConvolver(),sides=room(ctx.sampleRate)
-  const hall=ctx.createBuffer(2,sides[0].length,ctx.sampleRate),noise=texture(ctx,5,hiss)
+
+const place=k=>[-.45,.45,0][k%3]
+function wire(ctx,source,gain,pan,...to){
+  const side=ctx.createStereoPanner()
+  side.pan.value=pan
+  source.connect(gain).connect(side)
+  for(const node of to)side.connect(node)
+}
+
+// The tail of a bed is folded over its beginning, so the loop has no seam.
+async function bed([type,hz,q,loud,sway,period,swell],long){
+  const ctx=new Offline(1,(long+fold)*rate,rate)
+  const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain()
+  const slow=ctx.createOscillator(),width=ctx.createGain(),depth=ctx.createGain()
+  source.buffer=texture(ctx,7,hiss);source.loop=true
+  filter.type=type;filter.frequency.value=hz;filter.Q.value=q
+  gain.gain.value=loud*(1-swell/2)
+  slow.frequency.value=1/period
+  width.gain.value=sway;depth.gain.value=loud*swell/2
+  slow.connect(width).connect(filter.frequency)
+  slow.connect(depth).connect(gain.gain)
+  source.connect(filter).connect(gain).connect(ctx.destination)
+  source.start();slow.start()
+  const data=(await ctx.startRendering()).getChannelData(0),loop=data.slice(0,long*rate),end=fold*rate
+  for(let i=0;i<end;i++)loop[i]=data[i]*Math.sqrt(i/end)+data[long*rate+i]*Math.sqrt(1-i/end)
+  return loop
+}
+// A handful of versions of one call, side by side, each with its echo.
+const takes=9,slot=4
+async function cries(name,size,level){
+  const ctx=new Offline(2,takes*slot*rate,rate),far=ctx.createConvolver(),near=ctx.createGain()
+  const sides=room(rate),hall=ctx.createBuffer(2,sides[0].length,rate)
   sides.forEach((data,c)=>hall.copyToChannel(data,c))
-  far.buffer=hall
-  out.gain.value=level
-  out.connect(ctx.destination);far.connect(ctx.destination)
-  const spread=k=>[-.45,.45,0][k%3]
-  function through(source,gain,pan,...to){
-    const side=ctx.createStereoPanner()
-    side.pan.value=pan
-    source.connect(gain).connect(side)
-    for(const node of to)side.connect(node)
-  }
-  beds.forEach(([type,hz,q,loud,sway,period,swell],k)=>{
-    const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain()
-    const slow=ctx.createOscillator(),width=ctx.createGain(),depth=ctx.createGain()
-    source.buffer=noise;source.loop=true
-    filter.type=type;filter.frequency.value=hz;filter.Q.value=q
-    gain.gain.value=loud*(1-swell/2)
-    slow.frequency.value=1/period
-    width.gain.value=sway;depth.gain.value=loud*swell/2
-    slow.connect(width).connect(filter.frequency)
-    slow.connect(depth).connect(gain.gain)
-    source.connect(filter)
-    through(filter,gain,spread(k),out)
-    source.start(0,Math.random()*4);slow.start()
-  })
-  loops.forEach(([fill,seconds,loud],k)=>{
-    const source=ctx.createBufferSource(),gain=ctx.createGain()
-    source.buffer=texture(ctx,seconds,fill);source.loop=true
-    gain.gain.value=loud
-    through(source,gain,spread(k),out)
-    source.start()
-  })
+  far.buffer=hall;near.gain.value=level
+  near.connect(ctx.destination);far.connect(ctx.destination)
   // One soft whistle that slides between two pitches.
   function whistle(when,from,to,seconds,loud,pan){
     const osc=ctx.createOscillator(),gain=ctx.createGain(),echo=ctx.createGain()
@@ -92,9 +91,8 @@ function compose(ctx,size){
     gain.gain.setValueAtTime(0,when)
     gain.gain.linearRampToValueAtTime(loud,when+seconds*.3)
     gain.gain.linearRampToValueAtTime(0,when+seconds)
-    echo.gain.value=.9
-    echo.connect(far)
-    through(osc,gain,pan,out,echo)
+    echo.gain.value=.9;echo.connect(far)
+    wire(ctx,osc,gain,pan,near,echo)
     osc.start(when);osc.stop(when+seconds+.02)
   }
   const calls={
@@ -118,49 +116,69 @@ function compose(ctx,size){
       whistle(when,392,370,.24,.045,pan);whistle(when+.42,392,349,.5,.05,pan)
     }
   }
-  for(const [name,min,max] of list)for(let t=between(1,max);t<long;t+=between(min,max))calls[name](t)
+  for(let k=0;k<takes;k++)calls[name](k*slot+.02)
+  return ctx.startRendering()
 }
-// The tail is folded over the beginning, so the loop has no seam.
 export async function record(size){
-  const ctx=new Offline(2,(long+fold)*rate,rate)
-  compose(ctx,size)
-  const all=await ctx.startRendering()
-  return [0,1].map(c=>{
-    const data=all.getChannelData(c),loop=data.slice(0,long*rate),end=fold*rate
-    for(let i=0;i<end;i++)loop[i]=data[i]*Math.sqrt(i/end)+data[long*rate+i]*Math.sqrt(1-i/end)
-    return loop
-  })
+  const {level,beds,loops=[],calls}=scenes[size-5]
+  return {level,
+    beds:await Promise.all([...beds.map((v,k)=>bed(v,longs[k])),...loops.map(([fill,,loud],k)=>{
+      const data=new Float32Array(longs[beds.length+k]*rate)
+      fill(data)
+      return data.map(v=>v*loud)
+    })]),
+    calls:await Promise.all(calls.map(async([name,min,max])=>({name,min,max,takes:await cries(name,size,level)})))}
 }
 
 export function nature(ctx,out){
   const made=new Map()
-  let current,shown
+  let current,shown,timer
   function hush(){
+    clearInterval(timer)
     if(!current)return
-    current.gain.gain.cancelScheduledValues(ctx.currentTime)
-    current.gain.gain.setTargetAtTime(0,ctx.currentTime,.4)
-    current.source.stop(ctx.currentTime+2)
+    const {gain,sources}=current
+    gain.gain.cancelScheduledValues(ctx.currentTime)
+    gain.gain.setTargetAtTime(0,ctx.currentTime,.4)
+    for(const source of sources)source.stop(ctx.currentTime+2)
     current=null
   }
-  // Size 0 is silence. The last few recordings are kept for the way back.
+  // Birds and drops vary in pitch from call to call. Chimes stay in tune.
+  function plan(){
+    for(const call of current.calls)while(call.next<ctx.currentTime+3){
+      const source=ctx.createBufferSource()
+      source.buffer=call.takes
+      if(call.name!=='chime')source.playbackRate.value=between(.88,1.14)
+      source.connect(current.gain)
+      source.start(Math.max(call.next,ctx.currentTime),(Math.random()*takes|0)*slot,slot)
+      call.next=Math.max(call.next,ctx.currentTime-1)+between(call.min,call.max)
+    }
+  }
+  // Size 0 is silence. The last two recordings are kept for the way back.
   return async size=>{
     if(size===shown)return
     shown=size
     hush()
     if(!size||!Offline)return
     if(!made.has(size)){
-      const sides=await record(size),loop=ctx.createBuffer(2,long*rate,rate)
-      sides.forEach((data,c)=>loop.copyToChannel(data,c))
-      made.set(size,loop)
+      made.set(size,await record(size))
       if(made.size>2)made.delete(made.keys().next().value)
       if(shown!==size||current)return
     }
-    const source=ctx.createBufferSource(),gain=ctx.createGain()
-    source.buffer=made.get(size);source.loop=true
+    const {level,beds,calls}=made.get(size),gain=ctx.createGain()
     gain.gain.value=0
     gain.gain.setTargetAtTime(1,ctx.currentTime,1.1)
-    source.connect(gain).connect(out)
-    source.start(0,Math.random()*long)
-    current={source,gain}
+    gain.connect(out)
+    current={gain,
+      calls:calls.map(call=>({...call,next:ctx.currentTime+between(1,call.max)})),
+      sources:beds.map((data,k)=>{
+        const source=ctx.createBufferSource(),soft=ctx.createGain(),buffer=ctx.createBuffer(1,data.length,rate)
+        buffer.copyToChannel(data,0)
+        source.buffer=buffer;source.loop=true
+        soft.gain.value=level
+        wire(ctx,source,soft,place(k),gain)
+        source.start(0,Math.random()*data.length/rate)
+        return source
+      })}
+    if(calls.length){plan();timer=setInterval(plan,1500)}
   }
 }

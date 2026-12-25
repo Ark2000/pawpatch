@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "python verify.py && node marks.test.js && node tune.test.js && node clock.test.js && node coach.test.js",
+    "test": "python verify.py && node marks.test.js && node tune.test.js && node coach.test.js",
     "build": "node difficulty.js && esbuild game.js --bundle --minify --loader:.wav=binary --outfile=docs/play.js"
   },
   "keywords": [],

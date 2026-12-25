@@ -9,10 +9,8 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const Context=globalThis.AudioContext||globalThis.webkitAudioContext
 
 // `song` reports the position in the current track, so notes follow its chords.
-// Blocks of 10 ms still feel instant and wake a phone far less often than the
-// smallest it could do.
 // `make` lets tests render the same graph offline.
-export function sound(settings,song=()=>0,make=()=>new Context({latencyHint:.01})){
+export function sound(settings,song=()=>0,make=()=>new Context({latencyHint:'interactive'})){
   let ctx,effects,space,wild,mew,rumble,scenery,size=5
   const active=new Set(),notes=new Map(),tune=melody()
 

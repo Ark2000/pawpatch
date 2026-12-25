@@ -1,6 +1,3 @@
-import {tween} from './clock.js'
-import {reduce} from './render.js'
-
 // The hillside keeps the score. Every finished group plants something there.
 const ring=(count,draw)=>Array.from({length:count},(_,i)=>draw(i*360/count)).join('')
 const stem=(d='M20 60Q17 46 20 32')=>'<path d="'+d+'" stroke="#5fa35f" stroke-width="2.6" fill="none"/><path d="M19 49Q9 48 8 39 18 39 19 49M20 53Q31 52 32 43 22 43 20 53" fill="#78b96c"/>'
@@ -31,9 +28,7 @@ export function makeGarden(bed){
   function plant(k){
     const at=spot(k),el=document.createElement('i')
     el.innerHTML='<svg viewBox="0 0 40 60">'+plants[size-5](k%3)+'</svg>'
-    el.style.cssText='left:'+at.x+'%;'+(at.sky?'top:':'bottom:')+at.y+'svh;z-index:'+(at.sky?1:Math.round(100-at.y*10))
-    el.dataset.big=at.big;el.dataset.lean=((part(k*.37)-.5)*14).toFixed(1)
-    el.style.setProperty('--big',at.big);el.style.setProperty('--lean',el.dataset.lean+'deg')
+    el.style.cssText='left:'+at.x+'%;'+(at.sky?'top:':'bottom:')+at.y+'svh;z-index:'+(at.sky?1:Math.round(100-at.y*10))+';--big:'+at.big+';--lean:'+((part(k*.37)-.5)*14).toFixed(1)+'deg'
     bed.append(el)
     return el
   }
@@ -50,17 +45,7 @@ export function makeGarden(bed){
     next(){
       const el=plant(grown++)
       return {
-        up(){
-          el.classList.add('up')
-          if(reduce)return
-          const {big,lean}=el.dataset
-          el.style.willChange='transform'
-          tween(850,p=>{
-            const size=1-Math.exp(-6*p)*Math.cos(9*p)
-            el.style.transform=p<1?'rotate('+lean+'deg) scale('+(big*size).toFixed(3)+')':''
-            if(p===1)el.style.willChange=''
-          })
-        },
+        up(){el.classList.add('up')},
         get at(){
           const box=el.getBoundingClientRect()
           return [box.left+box.width/2,size===11?box.top+box.height/2:box.bottom-6]

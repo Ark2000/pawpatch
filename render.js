@@ -16,10 +16,8 @@ function cross(){
 }
 // Everything that moves is a damped spring, so motions blend when they overlap.
 const spring=(x=0)=>({x,v:0,to:x})
-// Smaller than a third of a pixel counts as arrived. A swing of a pixel or two
-// is still visible, but half the frames will do for it.
-const moving=s=>Math.abs(s.to-s.x)>.005||Math.abs(s.v)>.06
-const bold=s=>Math.abs(s.to-s.x)>.03||Math.abs(s.v)>.6
+// Less than a tenth of a pixel counts as arrived.
+const moving=s=>Math.abs(s.to-s.x)>.002||Math.abs(s.v)>.02
 function move(s,stiff,damp,h){
   s.v+=((s.to-s.x)*stiff-s.v*damp)*h
   s.x+=s.v*h
@@ -76,12 +74,11 @@ export function makeBoard(root){
     m.setMatrixAt(m.count++,whole.multiplyMatrices(body,obj.matrix))
   }
 
-  let n=0,shape,tiles=[],queue=[],awake=false,calm=false,last=0,hover=-1,pressed=-1,petted=-1
+  let n=0,shape,tiles=[],queue=[],awake=false,last=0,hover=-1,pressed=-1,petted=-1
   let sway=0,asleep=false,doze,blink,nudge
   const gaze={x:0,y:0,to:[0,0],pull:0,want:0}
   function wake(){
     if(!awake){awake=true;last=performance.now()}
-    calm=false
     run(draw)
   }
   function after(ms,fn){
@@ -96,8 +93,6 @@ export function makeBoard(root){
     after(ms+20,()=>{})
   }
 
-  // Tells how lively the board is: 2 for bouncing, 1 for blinks, glances, fading
-  // light and swaying flowers, 0 when it has come to rest.
   function advance(now){
     const dt=Math.max(0,Math.min(.05,(now-last)/1000))
     last=now
@@ -105,7 +100,7 @@ export function makeBoard(root){
       const due=queue.filter(e=>e.at<=now)
       if(due.length){queue=queue.filter(e=>e.at>now);due.forEach(e=>e.fn())}
     }
-    let alive=petted>=0?2:0
+    let alive=petted>=0
     const steps=Math.max(1,Math.ceil(dt*240)),h=dt/steps
     for(const t of tiles){
       t.lift.to=t.i===pressed?-.1:t.i===hover?.026:0
@@ -114,25 +109,24 @@ export function makeBoard(root){
         if(!moving(s)){s.x=s.to;s.v=0;continue}
         if(reduce){s.x=s.to;s.v=0;continue}
         for(let k=0;k<steps;k++)move(s,stiff,damp,h)
-        alive=Math.max(alive,bold(s)?2:1)
+        alive=true
       }
-      if(t.glow>.03){t.glow*=Math.exp(-dt*4.6);alive||=1}else t.glow=0
-      if(t.blink&&now-t.blink<190)alive||=1
+      if(t.glow>.012){t.glow*=Math.exp(-dt*4.6);alive=true}else t.glow=0
+      if(t.blink&&now-t.blink<190)alive=true
       else t.blink=0
     }
     const near=1-Math.exp(-dt*13)
     for(const [key,to] of [['x',gaze.to[0]],['y',gaze.to[1]],['pull',gaze.want]]){
       const d=to-gaze[key]
       gaze[key]+=reduce?d:d*near
-      if(Math.abs(d)>.03)alive||=1
+      if(Math.abs(d)>.012)alive=true
     }
-    sway=sway>.03?sway*Math.exp(-dt*.6):0
-    return alive||+(sway>0)
+    sway=sway>.02?sway*Math.exp(-dt*.34):0
+    return alive||sway>0
   }
-  function draw(now,beat){
-    if(!n)return awake=false
-    if(calm&&beat%2)return true
+  function draw(now){
     awake=false
+    if(!n)return
     const alive=advance(now)
     for(const m of meshes)m.count=0
     for(const t of tiles){
@@ -183,7 +177,6 @@ export function makeBoard(root){
     renderer.render(scene,camera)
     // An event that just fired may already have asked for more.
     if(awake)return true
-    calm=alive===1
     if(alive)return awake=true
     if(queue.length){
       // Nothing moves until the next event, so rest until then.

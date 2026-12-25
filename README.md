@@ -27,13 +27,12 @@ After 75 seconds without input the cats nap and nothing is drawn.
 
 ## Staying cool
 
-A phone should not get warm from this game, so every picture has to earn its place.
+A phone should not get warm from this game, and it must not look any poorer for it. So savings are only made where nobody can see or hear them.
 
-- `clock.js` is the only frame loop. It keeps to about 60 pictures a second on faster screens, lets slow motions use every second one, and stops when nothing moves.
-- Clouds and petals (`air.js`) drift on the wind that good moves raise, then hang still. Endless CSS animations are avoided, because a single one keeps the whole page redrawing.
-- Particles (`fx.js`) redraw only the area they touch.
+- `clock.js` is the only frame loop, so everything that moves shares its frames.
+- Clouds, petals and particles (`air.js`, `fx.js`) share one canvas. Each shape is painted once and then stamped, and only the area around it is redrawn. Endless CSS animations are avoided, because the browser recalculates their styles on every frame of the game.
 - Meshes leave out faces the camera never sees (`shapes.js`).
-- Nature sounds are rendered once per theme into a loop.
+- Nature sounds are recorded once per theme. The beds loop after different times and calls come at random, so a scene never audibly repeats.
 
 ## Sound
 
@@ -49,4 +48,4 @@ The level picker groups boards by difficulty. Save keys always refer to the orig
 
 Board sizes 5 through 11 each have their own palette, scenery, flowers, instrument, nature sounds and music loop.
 
-Run `npm test` to verify the solutions, markings, finished groups, the tune, the frame clock and both hint languages. The build recomputes `difficulty.json`. The generator filters its candidate pool with the same rules, excluding boards that stall without guessing.
+Run `npm test` to verify the solutions, markings, finished groups, the tune and both hint languages. The build recomputes `difficulty.json`. The generator filters its candidate pool with the same rules, excluding boards that stall without guessing.
