@@ -49,7 +49,7 @@ Every landscape, plant, cloud and petal is modelled and rendered with Blender. T
 | `board.py` | Patches, crosses and the flowers on the board |
 | `cats.py` | The cats, their tails and eyes |
 
-`art/models/` holds the same scenes as `.blend` files that open directly in Blender, plus `models.blend` with every object on one table. Their fur and grass are thinned to keep the files small. The scripts produce the full density.
+`art/models/` holds the same models as `.blend` files that open directly in Blender: `scenes/` with the landscapes, `cats/`, `board/`, `bits/`, and `models.blend` with every object of the landscapes on one table. Their fur and grass are thinned to keep the files small. The scripts produce the full density. Every script accepts `--save` to write a `.blend` file instead of a picture.
 
 ```sh
 bash art/some.sh out 1 128 6-tall 6-wide     # render landscapes

@@ -1,6 +1,6 @@
 # Helpers for building small felt and plush models in Blender and rendering them.
 # x points right, z points up and the viewer looks along +y.
-import bpy,math,sys
+import bpy,math,os,sys
 import numpy as np
 
 # With --save a script writes a .blend file and renders nothing. Hair and land are
@@ -188,3 +188,7 @@ def unit(v):return v/(np.linalg.norm(v,axis=-1,keepdims=True)+1e-12)
 
 def render(path):
     bpy.context.scene.render.filepath=path;bpy.ops.render.render(write_still=True)
+def finish(path):
+    'Render a picture, or keep the model next to it.'
+    if saving:save(os.path.abspath(path[:-3]+'blend'))
+    else:render(path)

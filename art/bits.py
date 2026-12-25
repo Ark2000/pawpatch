@@ -1,6 +1,6 @@
 # Everything small that moves or grows in front of the landscapes: the plants of
 # the garden, what floats in the air, and clouds.
-# blender -b --python bits.py -- <folder> [scale] [samples] [name...]
+# blender -b --python bits.py -- <folder> [scale] [samples] [name...] [--save]
 import sys,os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from props import *
@@ -45,7 +45,7 @@ def garden(n,k,path,scale,samples):
     if n in lawns:turf(lawns[n],seed=k+3)
     elif n==7:mound(0xf6dcaa,(.24,.17,.045))
     else:mound(0xf6faff,(.26,.19,.05))
-    z=sizes.get((n,k),1.);plants[n][k](w/.9*z).put((0,0,.02 if n==7 else 0),z);render(path)
+    z=sizes.get((n,k),1.);plants[n][k](w/.9*z).put((0,0,.02 if n==7 else 0),z);finish(path)
 
 def soft_star(px,color,shine=.5):
     o=np.array([(math.sin(a)*(1 if i%2==0 else .56),math.cos(a)*(1 if i%2==0 else .56)) for i,a in enumerate(np.arange(10)*math.pi/5)]);o=spline(np.vstack([o,o[:1]]),80)[:-1]*.5
@@ -89,7 +89,7 @@ def gull(px):
 air_={
     5:('daisy',[0xfffcf0,0xffeaa0,0xffd35c],lambda q,c:blossom(q,c,.96,.46,False)),6:('petal',[0xffc3d6,0xffe1ea,0xff9fbd],blossom),7:('bubble',[0xffffff],None),8:('leaf',[0x8fcc82,0xc3e389,0xf3e3a0],greenleaf),
     9:('maple',[0xf5873d,0xffb84d,0xe0593d],autumnleaf),10:('flake',[0xffffff,0xe3efff],flake),11:('star',[0xffe08a,0xfff4cf,0xffc9a0],soft_star)}
-def small(model,path,samples,size=128,**more):plate(size,size,1.16,samples,lean=0,**more);model().put((0,0,0),1.);render(path)
+def small(model,path,samples,size=128,**more):plate(size,size,1.16,samples,lean=0,**more);model().put((0,0,0),1.);finish(path)
 def bubble(path,samples):
     plate(128,128,1.16,samples,lean=0,key=0);m=material(0xffffff,.02);t=m.node_tree;t.nodes.clear();out=t.nodes.new('ShaderNodeOutputMaterial');l=t.nodes.new('ShaderNodeLayerWeight');l.inputs[0].default_value=.32
     r=t.nodes.new('ShaderNodeValToRGB');e=r.color_ramp.elements;stops=[(0,(1,1,1,1)),(.55,(.8,1,1,1)),(.8,(1,.9,.97,1)),(1,(.75,.95,1,1))]
@@ -97,7 +97,7 @@ def bubble(path,samples):
     for i,(p,c) in enumerate(stops):e[i].position=p;e[i].color=c
     em=t.nodes.new('ShaderNodeEmission');tr=t.nodes.new('ShaderNodeBsdfTransparent');mx=t.nodes.new('ShaderNodeMixShader');mr=t.nodes.new('ShaderNodeMapRange');mr.inputs['From Min'].default_value=.15;mr.inputs['To Min'].default_value=.1;mr.inputs['To Max'].default_value=.95
     t.links.new(l.outputs['Facing'],r.inputs[0]);t.links.new(r.outputs[0],em.inputs[0]);t.links.new(l.outputs['Facing'],mr.inputs[0]);t.links.new(mr.outputs[0],mx.inputs[0]);t.links.new(tr.outputs[0],mx.inputs[1]);t.links.new(em.outputs[0],mx.inputs[2]);t.links.new(mx.outputs[0],out.inputs[0])
-    Model().mesh(ball((0,0,0),(.5,.5,.5),64),m).put((0,0,0));g=material(0xffffff,.5,glow=1.5);Model().mesh(ball((-.2,-.6,.21),(.085,.01,.055),24),g).mesh(ball((-.29,-.6,.08),(.026,.01,.03),16),g).mesh(ball((.24,-.6,-.24),(.05,.01,.03),16),g).put((0,0,0));render(path)
+    Model().mesh(ball((0,0,0),(.5,.5,.5),64),m).put((0,0,0));g=material(0xffffff,.5,glow=1.5);Model().mesh(ball((-.2,-.6,.21),(.085,.01,.055),24),g).mesh(ball((-.29,-.6,.08),(.026,.01,.03),16),g).mesh(ball((.24,-.6,-.24),(.05,.01,.03),16),g).put((0,0,0));finish(path)
 def cloud(path,seed,scale,samples,puff=False):
     'Cotton wool, or just a pinch of it.'
     w,h=(128,128) if puff else (round(512*scale),round(256*scale));plate(w,h,1.16 if puff else 2.,samples,lean=0,low=.5 if puff else .4,key=1.9,warm=(1,.95,.88),fill=(.93,.96,1.),strength=1.05);r=np.random.default_rng(seed);m=Model();px=w/(1.16 if puff else 2.);v=[]
@@ -106,10 +106,10 @@ def cloud(path,seed,scale,samples,puff=False):
         for x,y,z,q in[[(-.55,0,-.02,.17),(-.27,-.03,.1,.25),(.08,.02,.2,.31),(.4,-.03,.07,.24),(.64,0,-.03,.15),(.1,-.2,.0,.2),(-.2,-.2,-.03,.16)],[(-.6,0,-.03,.15),(-.36,0,.05,.22),(-.05,-.05,.08,.24),(.24,.02,.19,.3),(.56,0,.01,.2),(.36,-.2,-.02,.17),(-.18,-.2,-.03,.15)],[(-.5,0,.0,.2),(-.16,.02,.17,.3),(.2,-.03,.12,.25),(.47,0,.0,.18),(.0,-.22,-.02,.17)]][seed%3]:v.append(ball((x,y,z),(q*1.08,q*.85,q),40))
     s=join(*v);q=np.asarray(s[0]);q[:,2]=q[:,2] if puff else np.where(q[:,2]<-.1,-.1+(q[:,2]+.1)*.4,q[:,2]);shape=(q+unit(q-[0,0,-.4])*((noise(q,4,seed)-.5)*.07)[:,None],s[1])
     wool=fiber(1.,.75,'wool');wool.node_tree.nodes['Mix Shader'].inputs[0].default_value=.5;e=wool.node_tree.nodes.new('ShaderNodeEmission');e.inputs[0].default_value=(.86,.92,1,1);e.inputs[1].default_value=.1;a=wool.node_tree.nodes.new('ShaderNodeAddShader');t=wool.node_tree;o=next(n for n in t.nodes if n.type=='OUTPUT_MATERIAL');src=o.inputs[0].links[0].from_socket;t.links.new(src,a.inputs[0]);t.links.new(e.outputs[0],a.inputs[1]);t.links.new(a.outputs[0],o.inputs[0]);fabric['fiber']=wool
-    m.mesh(shape,material(0xffffff,1.,glow=.1));fuzz(m,shape,0xffffff,px,7,1.2,width=.8,wild=.9,much=.01,most=110000);m.put((0,0,0));render(path)
+    m.mesh(shape,material(0xffffff,1.,glow=.1));fuzz(m,shape,0xffffff,px,7,1.2,width=.8,wild=.9,much=.01,most=110000);m.put((0,0,0));finish(path)
 
 if __name__=='__main__':
-    out,*more=sys.argv[sys.argv.index('--')+1:];scale=float(more[0]) if more else 1.;samples=int(more[1]) if len(more)>1 else 128;only=more[2:]
+    out,*more=[a for a in sys.argv[sys.argv.index('--')+1:] if a!='--save'];scale=float(more[0]) if more else 1.;samples=int(more[1]) if len(more)>1 else 128;only=more[2:]
     jobs={}
     for n in plants:
         for k in range(3):jobs[f'plant-{n}-{k}']=lambda p,n=n,k=k:garden(n,k,p,scale,samples)

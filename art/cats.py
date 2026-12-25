@@ -78,10 +78,6 @@ def studio(ortho=1.1,size=640,samples=256):
     light((.6,2.4,2.6),(0,0,0),70,1.5,(1,.95,.88))
     return s
 
-def done(path):
-    if saving:save(os.path.abspath(path[:-3]+'blend'))
-    else:render(path)
-
 def cat(coat,path):
     rng=np.random.default_rng(7);studio();fur=hairy(.5,.12)
     skin=material(coat['fur'],.9)
@@ -111,7 +107,7 @@ def cat(coat,path):
     def tri(p):
         q=p.copy();q[:,0]*=.62+.42*(p[:,2]+1)/2*1.25;return q
     v,f=ball((0,-.325,-.058),(.031,.018,.021),32,tri);mesh(v,f,material(0xf0757a,.35,coat=.6,soft=.02))
-    done(path)
+    finish(path)
 
 def tail(coat,path):
     'Drawn around its root, so it can swish.'
@@ -127,7 +123,7 @@ def tail(coat,path):
     if coat['kind']=='points':c=np.repeat(rgb(coat['stripe'])[None],len(r),0)
     c=np.clip(c*(1+(rng.random((len(r),1))-.5)*.22),0,1)
     hair(r,unit(n+along*.9+rng.normal(size=r.shape)*.22),.036*(.7+.6*rng.random(len(r))),c,fur,.0021,5)
-    done(path)
+    finish(path)
 
 def eye(path):
     studio(.2,320);v,f=ball((0,0,0),(.056,.036,.068),64)
@@ -135,11 +131,11 @@ def eye(path):
     v,f=ball((0,-.012,-.028),(.036,.026,.03),48);mesh(v,f,material(0x6b3a22,.3))
     for x,z,a in [(-.018,.025,.0175),(.021,-.018,.0075)]:
         v,f=ball((x,-.04,z),(a,.003,a*1.12),32);mesh(v,f,material(0xffffff,.5,glow=1.6))
-    done(path)
+    finish(path)
 def lid(path):
     'A closed eye. Upwards it is a smile, turned over it is asleep.'
     studio(.2,320);v,f=tube(spline([(-.06,0,-.022),(-.034,0,.016),(0,0,.03),(.034,0,.016),(.06,0,-.022)],40),.0115,14)
-    mesh(v,f,material(0x3b211c,.7));done(path)
+    mesh(v,f,material(0x3b211c,.7));finish(path)
 
 if __name__=='__main__':
     args=sys.argv[sys.argv.index('--')+1:];out,only=args[0],args[1:]

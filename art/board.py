@@ -10,9 +10,6 @@ def table(size,wide,samples):
     light((-3.2,-4.2,4.6),(0,0,0),430,2.2,(1,.965,.9));light((3,-5,-2),(0,0,0),70,4,(1,.9,.85))
     view.w,view.h,view.f,view.eye,view.k=size,size,1,3,1.;view.ratio=1;view.rng=np.random.default_rng(11);view.things=[];view.notes=[];view.ground=lambda x,y:np.zeros(np.broadcast(x,y).shape);haze(0xffffff,900,901,0)
     return s
-def finish(path):
-    if saving:save(os.path.abspath(path[:-3]+'blend'))
-    else:render(path)
 
 # Every color has a print of its own.
 def dots(x,z):q=np.stack([x*5.2+(np.round(z*5.2)%2)*.5,z*5.2],-1);d=q-np.round(q);return np.hypot(d[...,0],d[...,1])<.2
