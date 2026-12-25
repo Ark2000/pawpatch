@@ -30,9 +30,34 @@ After 75 seconds without input the cats nap and nothing is drawn.
 A phone should not get warm from this game, and it must not look any poorer for it. So savings are only made where nobody can see or hear them.
 
 - `clock.js` is the only frame loop, so everything that moves shares its frames.
-- Clouds, petals and particles (`air.js`, `fx.js`) share one canvas. Each shape is painted once and then stamped, and only the area around it is redrawn. Endless CSS animations are avoided, because the browser recalculates their styles on every frame of the game.
+- The landscapes are pictures, so their detail costs nothing while playing.
+- Clouds, petals, smoke, lamps and particles (`air.js`, `fx.js`) share one canvas. Each shape is painted once and then stamped, and only the area around it is redrawn. Endless CSS animations are avoided, because the browser recalculates their styles on every frame of the game.
 - Meshes leave out faces the camera never sees (`shapes.js`).
 - Nature sounds are recorded once per theme. The beds loop after different times and calls come at random, so a scene never audibly repeats.
+
+## Pictures
+
+Every landscape, plant, cloud and petal is modelled and rendered with Blender. The models live in `art/` as Python scripts:
+
+| File | Content |
+| --- | --- |
+| `craft.py` | Materials, shapes, light and camera |
+| `land.py` | Hills, paths, grass, scattered plants, cloths |
+| `props.py` | Houses, trees, animals and all other objects |
+| `scenes.py` | The seven scenes, each composed for tall and for wide windows |
+| `bits.py` | Plants, petals, hearts, butterflies, clouds and smoke |
+| `cats.py` | The cats |
+
+`art/models/` holds the same scenes as `.blend` files that open directly in Blender, plus `models.blend` with every object on one table. Their fur and grass are thinned to keep the files small. The scripts produce the full density.
+
+```sh
+bash art/some.sh out 1 128 6-tall 6-wide     # render landscapes
+bash art/run.sh bits.py out/bits             # render the small pictures
+python art/pack.py out out/bits              # write docs/art and the atlas
+bash art/run.sh scenes.py out 6 tall --save  # write out/6-tall.blend
+```
+
+A render also records where lamps, chimneys and sails ended up (`art/spots.json`), so `air.js` can bring them to life.
 
 ## Sound
 

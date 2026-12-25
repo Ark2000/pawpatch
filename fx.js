@@ -1,71 +1,75 @@
 import {reduce} from './render.js'
 import {run} from './clock.js'
 import {makeAir} from './air.js'
+import {stamp as sprite,loaded} from './sprites.js'
 
 // Everything in the air shares one canvas between the board and the text. Every
 // shape is painted once per color and then stamped, and only the area around it
 // is redrawn.
-const path=d=>new Path2D(d)
-const shapes={
-  petal:path('M0-1C.85-.75.8.45 0 1C-.8.45-.85-.75 0-1'),
-  notch:path('M0 1C-.9.5-1-.45-.42-1Q-.16-.94 0-.7Q.16-.94.42-1C1-.45.9.5 0 1'),
-  leaf:path('M0-1C.95-.6.75.5.06.8L.05 1.25H-.05L-.06.8C-.75.5-.95-.6 0-1'),
-  heart:path('M0 .95C-1.35-.05-1.05-1-.48-1Q-.1-1 0-.6Q.1-1 .48-1C1.05-1 1.35-.05 0 .95'),
-  spark:path('M0-1Q.13-.13 1 0Q.13.13 0 1Q-.13.13-1 0Q-.13-.13 0-1'),
-  star:path('M0-1 .27-.35 .95-.31 .43.13 .59.81 0 .45-.59.81-.43.13-.95-.31-.27-.35Z'),
-  flake:path('M0-1V1M-.87-.5.87.5M-.87.5.87-.5M-.25-.86 0-.6 .25-.86M-.25.86 0 .6 .25.86'),
-  bubble:path('M1 0A1 1 0 1 1-1 0A1 1 0 1 1 1 0M-.25-.62A.68.68 0 0 0-.64-.2')
-}
-const lined={flake:.17,bubble:.13}
+const glint=new Path2D('M0-1Q.13-.13 1 0Q.13.13 0 1Q-.13.13-1 0Q-.13-.13 0-1')
+// The looks of the petals of a theme, and the color of its seeds.
 const airs=[
-  ['petal','#fffdf2','#fff3bf','#ffd35c'],
-  ['notch','#ffc6d7','#ffe1ea','#ff9fbd'],
-  ['bubble','#ffffff','#d9fbff','#fff4d0'],
-  ['leaf','#7fc27a','#b7dd7c','#fff2b8'],
-  ['leaf','#f5873d','#ffb84d','#e0593d'],
-  ['flake','#ffffff','#e6f3ff','#c9e0ff'],
-  ['star','#ffe58a','#fff6cf','#ffd15c']
+  ['#fff2b0','air-5-0','air-5-1','air-5-2'],
+  ['#ffc6d7','air-6-0','air-6-1','air-6-2'],
+  ['#fff2b0','air-7-0'],
+  ['#d8f0a0','air-8-0','air-8-1','air-8-2'],
+  ['#ffb84d','air-9-0','air-9-1','air-9-2'],
+  ['#fff2b0','air-10-0','air-10-1'],
+  ['#ffe58a','air-11-0','air-11-1','air-11-2']
 ]
+const firm=['air-7-0','air-10-0','air-10-1','air-11-0','air-11-1','air-11-2']
 const between=(a,b)=>a+Math.random()*(b-a)
 const pick=list=>list[Math.floor(Math.random()*list.length)]
 
 const stamps=new Map(),fine=44
-function stampOf(shape,color){
-  const key=shape+color
-  if(!stamps.has(key)){
+function stampOf(color){
+  if(!stamps.has(color)){
     const made=document.createElement('canvas'),ctx=made.getContext('2d')
     made.width=made.height=fine*3
     ctx.translate(fine*1.5,fine*1.5);ctx.scale(fine,fine)
-    if(lined[shape]){ctx.strokeStyle=color;ctx.lineWidth=lined[shape];ctx.lineCap='round';ctx.stroke(shapes[shape])}
-    else{ctx.fillStyle=color;ctx.fill(shapes[shape])}
-    stamps.set(key,made)
+    ctx.fillStyle=color;ctx.fill(glint)
+    stamps.set(color,made)
   }
-  return stamps.get(key)
+  return stamps.get(color)
 }
 
 // The air passes behind `solid`, the frame of the board.
 export function makeFx(canvas,solid){
-  const ctx=canvas.getContext('2d'),sky=makeAir(float)
-  let bits=[],last=0,drawn=0,scale=1,hold,air=airs[0],used=[],box,around
+  const ctx=canvas.getContext('2d'),meadow=document.querySelector('.meadow'),sky=makeAir(float,()=>land)
+  let bits=[],last=0,drawn=0,scale=1,hold,air=airs[0],used=[],box,around,land
   function fit(){
     scale=Math.min(2,devicePixelRatio)
     canvas.width=Math.round(innerWidth*scale);canvas.height=Math.round(innerHeight*scale)
     measure()
   }
   function measure(){
+    const m=meadow.getBoundingClientRect()
+    land={x:m.x,y:m.y,w:m.width,h:m.height}
     box=solid.getBoundingClientRect();around=new Path2D()
     around.rect(-99,-99,innerWidth+198,innerHeight+198)
     around.roundRect(box.x,box.y,box.width,box.height+8,box.width*.06)
   }
-  addEventListener('resize',fit);fit()
-  addEventListener('scroll',measure,{passive:true})
-  new ResizeObserver(measure).observe(solid)
   const wake=()=>run(draw)
-  // Remember what this frame covers, so the next one can wipe just that.
-  const cover=(x,y,r)=>used.push(x-r,y-r,2*r)
+  addEventListener('resize',()=>{fit();wake()});fit()
+  addEventListener('scroll',()=>{measure();wake()},{passive:true})
+  const watch=new ResizeObserver(()=>{measure();wake()})
+  watch.observe(solid);watch.observe(meadow)
+  loaded.then(wake)
+  // Remember what this frame covers, so the next one can wipe just that. Marks
+  // that lie close together share one area.
+  function cover(x,y,r){
+    const at=[x-r,y-r,x+r,y+r],own=4*r*r
+    for(const u of used){
+      const l=Math.min(u[0],at[0]),t=Math.min(u[1],at[1]),e=Math.max(u[2],at[2]),b=Math.max(u[3],at[3])
+      if((e-l)*(b-t)>((u[2]-u[0])*(u[3]-u[1])+own)*1.1)continue
+      u[0]=l;u[1]=t;u[2]=e;u[3]=b
+      return
+    }
+    used.push(at)
+  }
   function wipe(){
     ctx.setTransform(scale,0,0,scale,0,0)
-    for(let k=0;k<used.length;k+=3)ctx.clearRect(used[k]-1,used[k+1]-1,used[k+2]+2,used[k+2]+2)
+    for(const [l,t,r,b] of used)ctx.clearRect(l-1,t-1,r-l+2,b-t+2)
     used=[]
   }
   // Something in the air. It is cut where it meets the board.
@@ -80,7 +84,8 @@ export function makeFx(canvas,solid){
     ctx.translate(x,y)
     if(turn)ctx.rotate(turn)
     ctx.globalAlpha=alpha
-    ctx.drawImage(image,-w/2,-h/2,w,h)
+    if(typeof image==='string')sprite(ctx,image,-w/2,-h/2,w,h)
+    else ctx.drawImage(image,-w/2,-h/2,w,h)
     if(near)ctx.restore()
   }
   // When the air is full, new petals are left out. Seeds always get through.
@@ -89,13 +94,14 @@ export function makeFx(canvas,solid){
     bits.push({age:0,delay:0,life:1.4,size:8,turn:between(0,6.3),roll:0,vx:0,vy:0,drag:2.4,fall:0,sway:0,beat:between(0,6.3),...bit})
     wake()
   }
-  function stamp(shape,color,x,y,size,turn,alpha,squash=1){
+  function stamp(name,color,x,y,size,turn,alpha,squash=1){
     if(alpha<=0||y<-40||y>innerHeight+40)return
     const c=Math.cos(turn)*size*scale,s=Math.sin(turn)*size*scale
-    cover(x,y,size*1.5)
+    cover(x,y,size*1.8)
     ctx.setTransform(c*squash,s*squash,-s,c,x*scale,y*scale)
     ctx.globalAlpha=alpha
-    ctx.drawImage(stampOf(shape,color),-1.5,-1.5,3,3)
+    if(name)sprite(ctx,name,-1.22,-1.22,2.44,2.44)
+    else ctx.drawImage(stampOf(color),-1.5,-1.5,3,3)
   }
   function draw(now){
     const busy=bits.length>0||!!hold
@@ -104,7 +110,8 @@ export function makeFx(canvas,solid){
     const dt=Math.max(0,Math.min(.05,(now-last)/1000))
     last=drawn=now
     wipe()
-    if(!reduce){sky.step(dt);sky.paint()}
+    if(!reduce)sky.step(dt)
+    sky.paint(reduce)
     for(const b of bits){
       if(b.delay>0){b.delay-=dt;continue}
       b.age+=dt
@@ -116,8 +123,8 @@ export function makeFx(canvas,solid){
         b.x=u*u*b.from[0]+2*u*e*b.over[0]+e*e*b.to[0]
         b.y=u*u*b.from[1]+2*u*e*b.over[1]+e*e*b.to[1]
         b.dust=(b.dust||0)+dt
-        if(b.dust>.035){b.dust=0;add({shape:'spark',color:b.color,x:b.x+between(-3,3),y:b.y+between(-3,3),size:between(2,4.5),life:.5,vy:12,twinkle:true})}
-        stamp('spark',b.color,b.x,b.y,b.size*(1+.2*Math.sin(b.age*20)),b.age*4,1)
+        if(b.dust>.035){b.dust=0;add({color:b.color,x:b.x+between(-3,3),y:b.y+between(-3,3),size:between(2,4.5),life:.5,vy:12,twinkle:true})}
+        stamp(null,b.color,b.x,b.y,b.size*(1+.2*Math.sin(b.age*20)),b.age*4,1)
         continue
       }
       const slow=Math.exp(-dt*b.drag)
@@ -125,7 +132,7 @@ export function makeFx(canvas,solid){
       b.x+=(b.vx+Math.sin(b.age*2.6+b.beat)*b.sway)*dt;b.y+=b.vy*dt
       b.turn+=b.roll*dt
       const grow=Math.min(1,b.age/.14),fade=b.twinkle?Math.sin(Math.PI*t):Math.min(1,(1-t)*3)
-      stamp(b.shape,b.color,b.x,b.y,b.size*(b.twinkle?fade:grow*(1+.35*(1-grow))),b.turn,b.twinkle?1:fade,b.flip?Math.max(.2,Math.abs(Math.cos(b.age*b.flip+b.beat))):1)
+      stamp(b.name,b.color,b.x,b.y,b.size*(b.twinkle?fade:grow*(1+.35*(1-grow))),b.turn,b.twinkle?1:fade,b.flip?Math.max(.2,Math.abs(Math.cos(b.age*b.flip+b.beat))):1)
     }
     bits=bits.filter(b=>b.delay>0||b.age<b.life)
     if(hold){
@@ -142,7 +149,10 @@ export function makeFx(canvas,solid){
     }
     return !reduce||bits.length>0||!!hold
   }
-  const leaf=(x,y,more)=>add({shape:air[0],color:pick(air.slice(1)),x,y,flip:lined[air[0]]?0:between(1.5,3.5),roll:between(-2.4,2.4),...more})
+  const leaf=(x,y,more)=>{
+    const name=pick(air.slice(1))
+    add({name,x,y,flip:firm.includes(name)?0:between(1.5,3.5),roll:between(-2.4,2.4),...more})
+  }
   return {
     theme(size){air=airs[size-5];sky.theme(size);measure();wake()},
     // Good news sends a breeze through everything that floats.
@@ -157,16 +167,16 @@ export function makeFx(canvas,solid){
     sparks(x,y,count,unit,colors=['#fff8d6','#ffd23e','#ffffff']){
       for(let k=0;k<count;k++){
         const a=2*Math.PI*(k+Math.random()*.6)/count,v=unit*between(2,3.6)
-        add({shape:'spark',color:pick(colors),x,y,size:unit*between(.1,.19),vx:Math.cos(a)*v,vy:Math.sin(a)*v,drag:4,life:between(.45,.8),twinkle:true,delay:Math.random()*.05})
+        add({color:pick(colors),x,y,size:unit*between(.1,.19),vx:Math.cos(a)*v,vy:Math.sin(a)*v,drag:4,life:between(.45,.8),twinkle:true,delay:Math.random()*.05})
       }
     },
     hearts(x,y,count,unit){
-      for(let k=0;k<count;k++)add({shape:'heart',color:pick(['#ff7d8e','#ff9fb0','#ffc2a8']),x:x+between(-.28,.28)*unit,y:y-unit*.2,size:unit*between(.09,.16),turn:between(-.3,.3),vx:between(-.3,.3)*unit,vy:-unit*between(1.3,2.1),fall:-unit*.5,sway:unit*.4,life:between(1,1.6),delay:k*.07})
+      for(let k=0;k<count;k++)add({name:pick(['heart-0','heart-1','heart-2']),x:x+between(-.28,.28)*unit,y:y-unit*.2,size:unit*between(.09,.16),turn:between(-.3,.3),vx:between(-.3,.3)*unit,vy:-unit*between(1.3,2.1),fall:-unit*.5,sway:unit*.4,life:between(1,1.6),delay:k*.07})
     },
     seed(from,to,delay,done){
       if(reduce){done();return}
       const far=Math.hypot(to[0]-from[0],to[1]-from[1])
-      add({color:air[1]==='#ffffff'||air[1]==='#fffdf2'?'#fff2b0':air[1],from,to,over:[(from[0]+to[0])/2,Math.min(from[1],to[1])-60-far*.16],size:8,life:.75+far/1500,delay,done})
+      add({color:air[0],from,to,over:[(from[0]+to[0])/2,Math.min(from[1],to[1])-60-far*.16],size:8,life:.75+far/1500,delay,done})
     },
     // Petals drifting down across the whole page.
     shower(count,seconds=2.6){
