@@ -5,24 +5,87 @@ function clash(a,b){
     (Math.abs(a.r-b.r)===1&&Math.abs(a.c-b.c)===1)
 }
 
-// A subset of k patches confined to k rows or columns reserves those lines.
-function locks(groups,axis,candidates,offer){
-  const n=groups.length
-  const masks=groups.map(group=>group.reduce((m,v)=>m|(1<<v[axis]),0))
-  const sizes=new Uint8Array(1<<n), lines=new Uint16Array(1<<n)
-  for(let mask=1;mask<lines.length;mask++){
-    const rest=mask&(mask-1)
-    sizes[mask]=sizes[rest]+1
-    const set=lines[mask]=lines[rest]|masks[31-Math.clz32(mask^rest)]
-    if(sizes[mask]!==sizes[set]||sizes[mask]<2||sizes[mask]>n-2)continue
+const bits=x=>{let k=0;for(;x;x&=x-1)k++;return k}
+const subsets=Array.from({length:12},(_,m)=>
+  Array.from({length:1<<m},(_,x)=>x).filter(x=>bits(x)>1).sort((x,y)=>bits(x)-bits(y)))
+
+// Joint reasoning compares colors with rows or columns. Three views of it are
+// offered, and the smallest one wins, because that is the one people can spot:
+//   colors: k colors only fit in k lines, so other colors leave those lines
+//   lines:  k lines only hold k colors, so those colors leave all other lines
+//   band:   neighboring lines hold as many whole colors as there are lines
+function joint(groups,axis,candidates,known,offer){
+  const n=groups.length/3,base=axis==='r'?n:2*n
+  const open=(from,to)=>Array.from({length:to-from},(_,j)=>from+j)
+    .filter(id=>groups[id].length&&!groups[id].some(v=>known.includes(v.i)))
+  const views=[
+    {form:'colors',ids:open(0,n),own:'k',other:axis},
+    {form:'lines',ids:open(base,base+n),own:axis,other:'k'}
+  ].map(view=>({...view,masks:view.ids.map(id=>groups[id].reduce((m,v)=>m|1<<v[view.other],0))}))
+  const m=views[0].ids.length
+  if(views[1].ids.length!==m)return
+  const start=base
+  for(const set of subsets[m])for(const {form,ids,own,other,masks} of views){
+    const size=bits(set)
+    if(size>=m)continue
+    let reach=0
+    for(let j=0;j<m;j++)if(set&1<<j)reach|=masks[j]
+    if(bits(reach)!==size)continue
+    const mine=ids.filter((_,j)=>set&1<<j),inside=mine.reduce((x,id)=>x|1<<(id%n),0)
     let proof
-    for(const cell of candidates){
-      if((mask&(1<<cell.k))||!(set&(1<<cell[axis])))continue
-      proof??={kind:'joint',rank:sizes[mask]===2?4:5,axis,
-        groups:groups.flatMap((_,k)=>mask&(1<<k)?[k]:[]),
-        source:groups.filter((_,k)=>mask&(1<<k)).flat().map(v=>v.i)}
-      offer(cell.i,proof)
+    for(const v of candidates){
+      if(inside&1<<v[own]||!(reach&1<<v[other]))continue
+      proof??={kind:'joint',form,rank:size===2?4:size===3?5:7,axis,size,groups:mine,
+        source:mine.flatMap(id=>groups[id].map(w=>w.i))}
+      offer(v.i,proof)
     }
+  }
+  // Bands along an edge of the board are the easiest to see, so they go first.
+  const spans=groups.slice(0,n).map(g=>[Math.min(...g.map(v=>v[axis])),Math.max(...g.map(v=>v[axis]))])
+  const bands=[]
+  for(let lo=0;lo<n;lo++)for(let hi=lo+1;hi<n;hi++)if(hi-lo<n-1)bands.push([lo,hi])
+  bands.sort((x,y)=>(x[0]>0&&x[1]<n-1)-(y[0]>0&&y[1]<n-1)||x[1]-x[0]-y[1]+y[0])
+  for(const [lo,hi] of bands){
+    const mine=spans.flatMap(([from,to],k)=>from>=lo&&to<=hi?[k]:[]),size=hi-lo+1
+    if(mine.length!==size)continue
+    let proof
+    for(const v of candidates){
+      if(v[axis]<lo||v[axis]>hi||mine.includes(v.k))continue
+      proof??={kind:'joint',form:'band',rank:5,axis,size,lo,hi,groups:mine,
+        lines:Array.from({length:size},(_,j)=>start+lo+j),
+        source:mine.flatMap(id=>groups[id].map(w=>w.i))}
+      offer(v.i,proof)
+    }
+  }
+}
+
+// Try a cat on one square. When two colors, rows or columns are then left with
+// options that all exclude each other, the square must stay empty.
+function squeeze(groups,candidates,known,proofs,offer){
+  const n=groups.length/3
+  const open=groups.map(g=>g.length>0&&!g.some(v=>known.includes(v.i)))
+  for(const v of candidates){
+    if(proofs[v.i])continue
+    let best
+    for(let type=0;type<3;type++){
+      const own='krc'[type],rest=[]
+      for(let id=type*n;id<type*n+n;id++){
+        if(!open[id]||v[own]===id%n)continue
+        const left=groups[id].filter(w=>!clash(v,w))
+        // Longer lists only count when they share a line, which is easy to see.
+        const line=['r','c','k'].find(d=>d!==own&&left.every(w=>w[d]===left[0][d]))
+        if(left.length<3||line)rest.push({id,left,line})
+      }
+      for(let x=0;x<rest.length;x++)for(let y=x+1;y<rest.length;y++){
+        const A=rest[x],B=rest[y],total=A.left.length+B.left.length
+        const together=['r','c','k'].find(d=>d!==own&&[...A.left,...B.left].every(w=>w[d]===A.left[0][d]))
+        if(!together&&(total>3||!A.left.every(p=>B.left.every(q=>clash(p,q)))))continue
+        const weight=total+(together?0:2)+groups[A.id].length*.1+groups[B.id].length*.1
+        if(!best||weight<best.weight)best={weight,ids:[A.id,B.id],left:[...A.left,...B.left],together}
+      }
+    }
+    if(best)offer(v.i,{kind:'squeeze',rank:6,groups:best.ids,left:best.left.map(w=>w.i),together:best.together,
+      source:best.ids.flatMap(id=>groups[id].map(w=>w.i))})
   }
 }
 
@@ -59,7 +122,8 @@ function classify(grid,known,state,gold){
         groups:[id],source:g.map(w=>w.i)})
     }
   }
-  for(const axis of ['r','c'])locks(groups.slice(0,n),axis,candidates,offer)
+  for(const axis of ['r','c'])joint(groups,axis,candidates,known,offer)
+  squeeze(groups,candidates,known,proofs,offer)
   proofs.forEach((proof,i)=>{if(proof.rank>0)steps.push({...proof,i})})
   return {proofs,steps,groups:groups.map(g=>g.map(v=>v.i))}
 }

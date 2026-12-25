@@ -1,6 +1,6 @@
 import json
 levels=json.load(open("levels.json"))
-assert len(levels)==100
+assert len(levels)==200
 seen=set()
 for level in levels:
     grid=level['grid']
@@ -33,4 +33,5 @@ for level in levels:
             if all(r!=y and c!=x and max(abs(y-r),abs(x-c))>1 for y,x in placed):
                 yield from search(placed+[(r,c)])
     assert list(search([]))==[cats]
-print('100 distinct unique solutions, all patches connected')
+assert all(not level['given'] for level in levels[100:])
+print('200 distinct unique solutions, all patches connected')

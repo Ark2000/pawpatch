@@ -2,7 +2,7 @@
 
 [Play in the browser](https://ark2000.github.io/pawpatch/)
 
-Find exactly one cat per row, column and colored patch. Cats cannot touch, even diagonally. Tap or drag to mark exclusions, and tap a guess again to erase it. Double-tap, hold or right-click to find a cat. Use the level button to pick any of 100 puzzles. Progress stays in the current browser.
+Find exactly one cat per row, column and colored patch. Cats cannot touch, even diagonally. Tap or drag to mark exclusions, and tap a guess again to erase it. Double-tap, hold or right-click to find a cat. Use the level button to pick any of 200 puzzles. Progress stays in the current browser.
 
 The board is a plain canvas with pictures rendered in Blender: woven patches, embroidered crosses, felt flowers and furry cats. No WebGL and no libraries are needed.
 
@@ -53,7 +53,17 @@ The header mixer saves separate levels for music and effects (75% and 100% by de
 
 Hint advances through four prompts, from an area of interest to an explained move. Board input dismisses it. The coach and gold marks use the same visible evidence. Brown crosses are guesses and do not remove candidates. Recent moves can prioritize a related deduction.
 
-The level picker groups boards by difficulty. Save keys always refer to the original level ID. Each of the five bands contains 20 boards. Ratings estimate complexity using the hardest technique, consecutive deduction waves, opportunities to progress, board size and patch boundaries. They are heuristic and have not been calibrated against player data.
+| Technique | Idea |
+| --- | --- |
+| Locked line | All candidates of a color share a line |
+| Shared exclusion | A square conflicts with every candidate of a group |
+| Linked pair, trio, group | k colors only fit in k lines, or k lines only hold k colors |
+| Fence count | Neighboring lines completely hold as many colors as there are lines |
+| Squeeze | A cat here would leave two groups fighting over the last squares |
+
+Levels 101 to 200 have no given cats. Each band of 20 cannot be solved without its own technique: shared exclusion, pairs, trios or fences, squeezes, and a mix. `node advanced.js` makes them from fixed seeds and `ratings.js` writes `difficulty.json`, including the techniques each level needs.
+
+The level picker groups boards by difficulty. Save keys always refer to the original level ID. Each band contains 20 boards. Ratings of the first hundred estimate complexity using the hardest technique, consecutive deduction waves, opportunities to progress, board size and patch boundaries. They are heuristic and have not been calibrated against player data.
 
 Board sizes 5 through 11 each have their own palette, scenery, flowers, instrument and music loop.
 

@@ -1,6 +1,6 @@
 import {travel,placeName} from 'pawkit/places.js'
 import {musicControl} from 'pawkit/music.js'
-import {choose,guide,technique} from './coach.js'
+import {choose,guide,technique,skillName,ideas} from './coach.js'
 import ratings from './difficulty.json'
 import {complete,blooming,groups} from './completion.js'
 import {marks,ink,analyze} from './marks.js'
@@ -89,8 +89,11 @@ const ordered=ratings.map(r=>r.id)
 const number=id=>ordered.indexOf(id)+1
 function difficulty(id){
   const rank=Math.floor(ordered.indexOf(id)/20)
-  return t(['入门','轻松','进阶','挑战','高手'][rank],['Starter','Easy','Medium','Hard','Expert'][rank])
+  return t(['入门','轻松','进阶','挑战','高手','公共排除','双色联合','多色联合','挤压推理','融会贯通'][rank],
+    ['Starter','Easy','Medium','Hard','Expert','Shared exclusion','Linked pairs','Linked groups','Squeeze','Everything at once'][rank])
 }
+// What a level cannot be solved without, hardest last.
+const needs=id=>(ratings[ordered.indexOf(id)].needs).map(name=>skillName(name,t)).join(t('、',', '))
 let index,p,n,a,cats,game,startTime,history=[],won=false,lost=false
 // `maybe` is a first tap on a hidden cat: shown as a mark, still undecided.
 let tints=[],open=new Set(),timers=[],notice,said=0,ptr,lastTap,pending,maybe=-1,focus=-1
@@ -176,7 +179,7 @@ function labels(){
   document.documentElement.lang=save.zh?'zh-CN':'en'
   $('#lang').textContent=t('EN','中文')
   $('#level').textContent=t('第 '+number(index)+' 关','Level '+number(index))
-  $('#levels').title=difficulty(index)
+  $('#levels').title=difficulty(index)+(needs(index)?' · '+needs(index):'')
   $('#purr').title=t('每 8 次好操作，猫咪就呼噜一次','Every 8 good moves earn a purr')
   $('#undo span').textContent=t('撤销','Undo')
   $('#reset span').textContent=t('重来','Reset')
@@ -184,7 +187,7 @@ function labels(){
   $('#skip').textContent=t('跳过教学','Skip')
   $('#help').ariaLabel=t('玩法说明','How to play')
   $('#close').ariaLabel=t('关闭','Close')
-  message()
+  message(number(index)>100&&!won&&!lost?t('这关会用到：','You will need: ')+needs(index):'',true)
   ending?.()
   if(teaching)teach()
 }
@@ -300,7 +303,7 @@ function react(i,way=0){
     if(!game.gold[i]){
       const proof=analyze(p.grid,a,game.red,game.gold).proofs[i]
       game.gold[i]=true
-      if(proof)message('✦ '+technique(proof.kind,t))
+      if(proof)message('✦ '+technique(proof,t))
       audio.gold(pan(i));buzz([14,30,22])
       board.pop(i,.4,2.2);fx.gust(2)
       fx.sparks(x,y,10,u);fx.petals(x,y,4,u)
@@ -381,10 +384,10 @@ function card(title,text,action,go){
 }
 function celebrated(){
   ending=()=>{
-    const all=Object.values(save.games).filter(g=>g.best!=null).length===100,pos=number(index)
+    const all=Object.values(save.games).filter(g=>g.best!=null).length===ordered.length,pos=number(index)
     const next=[...ordered.slice(pos),...ordered.slice(0,pos-1)].find(id=>save.games[id]?.best==null)??ordered[pos]??-1
     const gold=Object.keys(game.gold).length
-    card(all?t('百块拼布全部完成','All 100 quilts complete'):say('won',t),
+    card(all?t('两百块拼布全部完成','All 200 quilts complete'):say('won',t),
       [t('第 '+pos+' 关','Level '+pos),gold?t('金叉','Gold')+' ×'+gold:'',t('呼噜','Purrs')+' ×'+Math.floor(game.peak/strokes)].filter(Boolean).join(' · '),
       next<0?t('选关','Levels'):t('下一块拼布','Next quilt'),()=>next<0?list():enter(next,save.games[next]?.best!=null))
   }
@@ -644,13 +647,13 @@ function list(){
   const buttons=ordered.map((id,i)=>{
     const size=puzzles[id].grid.length
     const classes=[finished(id)?'done':save.games[id]?.peak?'begun':'',index===id?'current':''].join(' ')
-    return '<button title="'+difficulty(id)+' · '+size+'×'+size+'" class="'+classes+'">'+(finished(id)?'<canvas></canvas>':'')+'<span>'+(i+1)+'</span></button>'
+    return '<button title="'+(needs(id)||difficulty(id))+' · '+size+'×'+size+'" class="'+classes+'">'+(finished(id)?'<canvas></canvas>':'')+'<span>'+(i+1)+'</span></button>'
   })
-  const rows=Array.from({length:5},(_,j)=>{
+  const rows=Array.from({length:ordered.length/20},(_,j)=>{
     const ids=ordered.slice(j*20,j*20+20)
-    return '<h3>'+difficulty(ids[0])+'<small>'+ids.filter(finished).length+' / 20</small></h3><div class="list">'+buttons.slice(j*20,j*20+20).join('')+'</div>'
+    return (j===5?'<h2 class="part">'+t('进阶拼布','Advanced quilts')+'</h2><p>'+t('没有线索猫。每组都要用到一种推理，卡住时提示会讲思路。','No given cats. Each set needs its own kind of reasoning, and Hint explains it when you are stuck.')+'</p>':'')+'<h3>'+difficulty(ids[0])+'<small>'+ids.filter(finished).length+' / 20</small></h3><div class="list">'+buttons.slice(j*20,j*20+20).join('')+'</div>'
   })
-  show(t('百块拼布','A hundred quilts')+' · '+count+'/100',rows.join(''))
+  show(t('两百块拼布','Two hundred quilts')+' · '+count+'/200',rows.join(''))
   document.querySelectorAll('.list button').forEach((button,i)=>{
     const id=ordered[i],canvas=button.querySelector('canvas')
     if(canvas)patch(canvas,puzzles[id].grid)
@@ -662,7 +665,7 @@ $('#levels').onclick=list
 $('#lang').onclick=()=>{save.zh=!save.zh;labels();persist()}
 $('#help').onclick=()=>show(t('怎么玩？','How to play'),t(
   '<p>每行、每列、每种颜色各藏着一只猫。猫咪之间要隔开，斜角也算相邻。</p><p>单击格子打叉，再点一次擦掉，按住滑动可以连着打。双击或长按就能抱出猫咪。奶油色的猫是已知线索。</p><p><b>绿叉</b>由找到的猫直接排除。<b>金叉</b>来自你自己的推理：先亲手标出排除项，再用绿叉和金叉往下推。<b>棕叉</b>是猜测，猜对了会自己变绿。</p><p>一只猫的整行、整列、身边一圈或整块颜色都标好，就会开花，金叉会开成金花。每 8 次好操作，猫咪呼噜一次。猫咪可以随时摸。</p><p><b>红叉</b>说明那格藏着猫，双击抱出来就好。一局里出现两个红叉，就重新铺这块拼布。</p>',
-  '<p>One cat hides in each row, column and color. Cats never touch, even diagonally.</p><p>Tap to cross a square out, tap again to erase, drag to cross out several. Double-tap or hold to pick up a cat. Cream cats are clues.</p><p><b>Green</b> crosses follow from cats you know. <b>Gold</b> ones come from your own reasoning: mark the exclusions first, then build on green and gold. <b>Brown</b> ones are guesses, and turn green when they prove right.</p><p>Finish a cat’s row, column, surroundings or patch and it blooms. Gold crosses become golden flowers. Every 8 good moves earn a purr. Pet the cats whenever you like.</p><p>A <b>red</b> cross means a cat is hiding there. Double-tap to pick it up. Two red crosses in one round, and the quilt starts over.</p>'),t('开始吧','Let’s play'),()=>modal.close(),t('再看一遍教学','Replay the tutorial'),()=>{save.taught=false;enter(ordered[0],true)})
+  '<p>One cat hides in each row, column and color. Cats never touch, even diagonally.</p><p>Tap to cross a square out, tap again to erase, drag to cross out several. Double-tap or hold to pick up a cat. Cream cats are clues.</p><p><b>Green</b> crosses follow from cats you know. <b>Gold</b> ones come from your own reasoning: mark the exclusions first, then build on green and gold. <b>Brown</b> ones are guesses, and turn green when they prove right.</p><p>Finish a cat’s row, column, surroundings or patch and it blooms. Gold crosses become golden flowers. Every 8 good moves earn a purr. Pet the cats whenever you like.</p><p>A <b>red</b> cross means a cat is hiding there. Double-tap to pick it up. Two red crosses in one round, and the quilt starts over.</p>')+'<h3>'+t('解题思路','Ways to reason')+'</h3>'+ideas(t).map(([name,text])=>'<p><b>'+name+'</b> '+text+'</p>').join(''),t('开始吧','Let’s play'),()=>modal.close(),t('再看一遍教学','Replay the tutorial'),()=>{save.taught=false;enter(ordered[0],true)})
 $('#undo').onclick=()=>{
   if(!history.length||won||lost||ptr)return
   dismiss()
@@ -730,18 +733,18 @@ function dismiss(){
   message()
 }
 function explain(){
-  const {text,glow,point}=lesson[stage]
+  const {text,glow,point,also=[]}=lesson[stage]
   const highlighted=new Set(glow)
   overlay.replaceChildren()
   for(let j=0;j<n*n;j++){
     const el=document.createElement('i')
-    if(j===point)el.className='target'
+    if(j===point||also.includes(j))el.className='target'
     else if(highlighted.has(j))el.className='source'
     overlay.append(el)
   }
   clearTimeout(notice)
   $('#note').classList.add('coaching')
-  $('#note').textContent=(stage+1)+'/4 · '+text
+  $('#note').textContent=(stage+1)+'/4 '+lesson.name+' · '+text
   $('#hint span').textContent=stage===3?t('收起','Close'):t('继续','More')
 }
 $('#hint').onclick=()=>{
@@ -757,6 +760,7 @@ $('#hint').onclick=()=>{
   const step=choose(p.grid,a,game.red,game.gold,focus)
   if(!step){message(t('检查一下棕叉，试着擦掉推测。','Try erasing a pencil mark.'));return}
   lesson=guide(p.grid,a,step,t)
+  lesson.name=technique(step,t)
   stage=0
   overlay=document.createElement('div')
   overlay.className='overlay'

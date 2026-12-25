@@ -13,6 +13,8 @@ main{flex:1;display:grid;place-items:center;padding:6px 0 28px}
 section{width:var(--size)}
 .status{justify-content:space-between;margin-bottom:18px;font-size:clamp(15px,2.5svh,21px)}
 #levels{--k:.84;font-size:.88em;padding:9px 16px}
+#level,#score{white-space:nowrap}
+@media(max-width:430px){.status{gap:5px;font-size:min(2.5svh,4vw)}#levels{padding-inline:11px}#purr{min-width:3em;padding-inline:6px 8px}}
 #levels svg{width:1em;fill:currentColor;stroke:none}
 #purr{padding:1px 12px 1px 9px;display:flex;align-items:center;gap:5px;min-width:3.6em;min-height:2.3em;justify-content:center;font-size:.86em;color:#a2513f;font-variant-numeric:tabular-nums}
 /* The felt heart fills from below. */
@@ -72,6 +74,7 @@ nav #skip{flex:none;font-size:14px;padding:12px 20px;max-width:none}
 article{line-height:1.6;font-weight:500}
 article button{font-weight:700}
 article h3{display:flex;justify-content:space-between;font-size:15px;margin:20px 0 9px}
+article .part{margin:34px 0 4px;padding-top:20px;border-top:2px dashed #d9c199}
 article small{font-weight:600;color:#96745a;font-variant-numeric:tabular-nums}
 .list{display:grid;grid-template-columns:repeat(5,1fr);gap:9px 7px}
 .list button{--k:.78;--tone:#f8ebd0;position:relative;padding:0;aspect-ratio:1;min-width:0;color:#8a6a50;border-image:none;box-shadow:0 2px #c49c6c,0 4px 5px #3b201033}

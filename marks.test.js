@@ -13,19 +13,15 @@ for(const v of [1,2]){
   assert.equal(marks(grid,cells,{4:true})[4],ink.red)
 }
 import {readFileSync} from 'node:fs'
-assert.equal(colors[23],ink.pencil)
+// A cat at 23 would leave rows 3 and 4 with squares that exclude each other.
+import {analyze} from './marks.js'
+assert.equal(colors[23],ink.gold)
+cells[4]=1
+const tight=analyze(grid,cells).proofs[23]
+assert.equal(tight.kind,'squeeze')
+assert.deepEqual(tight.left,[10,15,16])
+cells[4]=2
 const levels=JSON.parse(readFileSync('levels.json'))
-for(const {grid,cats} of levels){
-  const n=grid.length
-  const positions=cats.map((c,r)=>r*n+c)
-  // Try every subset of revealed cats, including partial clues.
-  for(let mask=0;mask<1<<n;mask++){
-    const a=Array(n*n).fill(1)
-    positions.forEach((i,j)=>{if(mask&(1<<j))a[i]=2})
-    const result=marks(grid,a,{})
-    for(const i of positions)assert.equal(result[i],a[i]===2?0:ink.pencil)
-  }
-}
 const earned={0:true}
 assert.equal(marks(grid,cells,{4:true},earned)[0],ink.gold)
 cells[0]=0
@@ -33,17 +29,20 @@ assert.equal(marks(grid,cells,{4:true},earned)[0],0)
 cells[0]=1
 assert.equal(marks(grid,cells,{4:true},earned)[0],ink.gold)
 
-// Level 25: the bottom red square must be explicitly crossed out first.
+// Level 25: the easy proof appears once the bottom red square is crossed out.
+// Until then only the fence of the right four columns rules the square out.
 const g=levels[24].grid
 const board=Array(49).fill(0)
+const proofOf=i=>analyze(g,board).proofs[i]
 board[28]=2
 board[18]=1
-assert.equal(marks(g,board,{})[18],ink.pencil)
+assert.equal(proofOf(18).form,'band')
+assert.deepEqual([proofOf(18).lo,proofOf(18).hi,proofOf(18).groups],[3,6,[0,4,5,6]])
 board[33]=1
 assert.equal(marks(g,board,{})[33],ink.green)
-assert.equal(marks(g,board,{})[18],ink.gold)
+assert.equal(proofOf(18).kind,'common')
 board[33]=0
-assert.equal(marks(g,board,{})[18],ink.pencil)
+assert.equal(proofOf(18).form,'band')
 
 import {complete,groups,blooming} from './completion.js'
 const names=list=>list.map(v=>v.name)

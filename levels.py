@@ -53,5 +53,5 @@ for n,count in enumerate([8,12,15,16,17,16,16],5):
     levels.extend(batch)
     print(n,len(levels),flush=True)
 # Score the candidate pool with the same reasoning rules as in-game hints.
-subprocess.run(['node','difficulty.js','--generate'],input=json.dumps(levels),text=True,check=True)
-subprocess.run(['node','difficulty.js'],check=True)
+subprocess.run(['node','ratings.js','--generate'],input=json.dumps(levels),text=True,check=True)
+subprocess.run(['node','ratings.js'],check=True)

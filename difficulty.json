@@ -4,699 +4,2193 @@
     "score": 33,
     "peak": 1,
     "longest": 0,
-    "trace": "0101"
+    "trace": "0101",
+    "needs": []
   },
   {
     "id": 1,
     "score": 33,
     "peak": 1,
     "longest": 0,
-    "trace": "0101"
+    "trace": "0101",
+    "needs": []
   },
   {
     "id": 2,
     "score": 34,
     "peak": 1,
     "longest": 0,
-    "trace": "010101"
+    "trace": "010101",
+    "needs": []
   },
   {
     "id": 3,
     "score": 34,
     "peak": 1,
     "longest": 0,
-    "trace": "10101"
+    "trace": "10101",
+    "needs": []
   },
   {
     "id": 5,
     "score": 34,
     "peak": 1,
     "longest": 0,
-    "trace": "10101"
+    "trace": "10101",
+    "needs": []
   },
   {
     "id": 4,
     "score": 35,
     "peak": 1,
     "longest": 0,
-    "trace": "1010101"
+    "trace": "1010101",
+    "needs": []
   },
   {
     "id": 8,
     "score": 37,
     "peak": 1,
     "longest": 0,
-    "trace": "0101"
+    "trace": "0101",
+    "needs": []
   },
   {
     "id": 15,
     "score": 38,
     "peak": 1,
     "longest": 0,
-    "trace": "0101"
+    "trace": "0101",
+    "needs": []
   },
   {
     "id": 18,
     "score": 38,
     "peak": 1,
     "longest": 0,
-    "trace": "10101"
+    "trace": "10101",
+    "needs": []
   },
   {
     "id": 17,
     "score": 39,
     "peak": 1,
     "longest": 0,
-    "trace": "010101"
+    "trace": "010101",
+    "needs": []
   },
   {
     "id": 9,
     "score": 40,
     "peak": 1,
     "longest": 0,
-    "trace": "01010101"
+    "trace": "01010101",
+    "needs": []
   },
   {
     "id": 16,
     "score": 40,
     "peak": 1,
     "longest": 0,
-    "trace": "01010101"
+    "trace": "01010101",
+    "needs": []
   },
   {
     "id": 20,
     "score": 43,
     "peak": 1,
     "longest": 0,
-    "trace": "0101"
+    "trace": "0101",
+    "needs": []
   },
   {
     "id": 24,
     "score": 43,
     "peak": 1,
     "longest": 0,
-    "trace": "010101"
+    "trace": "010101",
+    "needs": []
   },
   {
     "id": 21,
     "score": 44,
     "peak": 1,
     "longest": 0,
-    "trace": "010101"
+    "trace": "010101",
+    "needs": []
   },
   {
     "id": 31,
     "score": 44,
     "peak": 1,
     "longest": 0,
-    "trace": "010101"
+    "trace": "010101",
+    "needs": []
   },
   {
     "id": 26,
     "score": 45,
     "peak": 1,
     "longest": 0,
-    "trace": "01010101"
+    "trace": "01010101",
+    "needs": []
   },
   {
     "id": 28,
     "score": 45,
     "peak": 1,
     "longest": 0,
-    "trace": "1010101"
+    "trace": "1010101",
+    "needs": []
   },
   {
     "id": 29,
     "score": 45,
     "peak": 1,
     "longest": 0,
-    "trace": "1010101"
+    "trace": "1010101",
+    "needs": []
   },
   {
     "id": 34,
     "score": 47,
     "peak": 1,
     "longest": 0,
-    "trace": "10101010101"
+    "trace": "10101010101",
+    "needs": []
   },
   {
     "id": 40,
     "score": 49,
     "peak": 1,
     "longest": 0,
-    "trace": "010101"
+    "trace": "010101",
+    "needs": []
   },
   {
     "id": 42,
     "score": 49,
     "peak": 1,
     "longest": 0,
-    "trace": "010101"
+    "trace": "010101",
+    "needs": []
   },
   {
     "id": 36,
     "score": 50,
     "peak": 1,
     "longest": 0,
-    "trace": "010101"
+    "trace": "010101",
+    "needs": []
   },
   {
     "id": 46,
     "score": 50,
     "peak": 1,
     "longest": 0,
-    "trace": "01010101"
+    "trace": "01010101",
+    "needs": []
   },
   {
     "id": 44,
     "score": 53,
     "peak": 1,
     "longest": 0,
-    "trace": "010101010101"
+    "trace": "010101010101",
+    "needs": []
   },
   {
     "id": 52,
     "score": 55,
     "peak": 1,
     "longest": 0,
-    "trace": "01010101"
+    "trace": "01010101",
+    "needs": []
   },
   {
     "id": 53,
     "score": 56,
     "peak": 1,
     "longest": 0,
-    "trace": "01010101"
+    "trace": "01010101",
+    "needs": []
   },
   {
     "id": 54,
     "score": 56,
     "peak": 1,
     "longest": 0,
-    "trace": "01010101"
+    "trace": "01010101",
+    "needs": []
   },
   {
     "id": 56,
     "score": 56,
     "peak": 1,
     "longest": 0,
-    "trace": "010101"
+    "trace": "010101",
+    "needs": []
   },
   {
     "id": 58,
     "score": 56,
     "peak": 1,
     "longest": 0,
-    "trace": "010101"
+    "trace": "010101",
+    "needs": []
   },
   {
     "id": 61,
     "score": 56,
     "peak": 1,
     "longest": 0,
-    "trace": "01010101"
+    "trace": "01010101",
+    "needs": []
   },
   {
     "id": 63,
     "score": 57,
     "peak": 1,
     "longest": 0,
-    "trace": "101010101"
+    "trace": "101010101",
+    "needs": []
   },
   {
     "id": 51,
     "score": 58,
     "peak": 1,
     "longest": 0,
-    "trace": "0101010101"
+    "trace": "0101010101",
+    "needs": []
   },
   {
     "id": 59,
     "score": 58,
     "peak": 1,
     "longest": 0,
-    "trace": "010101010101"
+    "trace": "010101010101",
+    "needs": []
   },
   {
     "id": 66,
     "score": 58,
     "peak": 1,
     "longest": 0,
-    "trace": "10101010101"
+    "trace": "10101010101",
+    "needs": []
   },
   {
     "id": 75,
     "score": 59,
     "peak": 1,
     "longest": 0,
-    "trace": "010101"
+    "trace": "010101",
+    "needs": []
   },
   {
     "id": 71,
     "score": 60,
     "peak": 1,
     "longest": 0,
-    "trace": "010101"
+    "trace": "010101",
+    "needs": []
   },
   {
     "id": 70,
     "score": 61,
     "peak": 1,
     "longest": 0,
-    "trace": "01010101"
+    "trace": "01010101",
+    "needs": []
   },
   {
     "id": 72,
     "score": 62,
     "peak": 1,
     "longest": 0,
-    "trace": "0101010101"
+    "trace": "0101010101",
+    "needs": []
   },
   {
     "id": 12,
     "score": 64,
     "peak": 2,
     "longest": 1,
-    "trace": "02101"
+    "trace": "02101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 76,
     "score": 64,
     "peak": 1,
     "longest": 0,
-    "trace": "01010101"
+    "trace": "01010101",
+    "needs": []
   },
   {
     "id": 79,
     "score": 64,
     "peak": 1,
     "longest": 0,
-    "trace": "0101010101"
+    "trace": "0101010101",
+    "needs": []
   },
   {
     "id": 6,
     "score": 65,
     "peak": 2,
     "longest": 1,
-    "trace": "10102101"
+    "trace": "10102101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 10,
     "score": 65,
     "peak": 2,
     "longest": 1,
-    "trace": "0102101"
+    "trace": "0102101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 13,
     "score": 65,
     "peak": 2,
     "longest": 1,
-    "trace": "0102101"
+    "trace": "0102101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 95,
     "score": 67,
     "peak": 1,
     "longest": 0,
-    "trace": "01010101"
+    "trace": "01010101",
+    "needs": []
   },
   {
     "id": 87,
     "score": 68,
     "peak": 1,
     "longest": 0,
-    "trace": "010101"
+    "trace": "010101",
+    "needs": []
   },
   {
     "id": 85,
     "score": 69,
     "peak": 1,
     "longest": 0,
-    "trace": "01010101"
+    "trace": "01010101",
+    "needs": []
   },
   {
     "id": 86,
     "score": 69,
     "peak": 1,
     "longest": 0,
-    "trace": "01010101"
+    "trace": "01010101",
+    "needs": []
   },
   {
     "id": 88,
     "score": 69,
     "peak": 1,
     "longest": 0,
-    "trace": "01010101"
+    "trace": "01010101",
+    "needs": []
   },
   {
     "id": 89,
     "score": 69,
     "peak": 1,
     "longest": 0,
-    "trace": "0101010101"
+    "trace": "0101010101",
+    "needs": []
   },
   {
     "id": 91,
     "score": 69,
     "peak": 1,
     "longest": 0,
-    "trace": "0101010101"
+    "trace": "0101010101",
+    "needs": []
   },
   {
     "id": 7,
     "score": 70,
     "peak": 2,
     "longest": 1,
-    "trace": "2102101"
+    "trace": "2102101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 84,
     "score": 70,
     "peak": 1,
     "longest": 0,
-    "trace": "010101010101"
+    "trace": "010101010101",
+    "needs": []
   },
   {
     "id": 93,
     "score": 70,
     "peak": 1,
     "longest": 0,
-    "trace": "010101010101"
+    "trace": "010101010101",
+    "needs": []
   },
   {
     "id": 97,
     "score": 70,
     "peak": 1,
     "longest": 0,
-    "trace": "010101010101"
+    "trace": "010101010101",
+    "needs": []
   },
   {
     "id": 30,
     "score": 71,
     "peak": 2,
     "longest": 1,
-    "trace": "010210101"
+    "trace": "010210101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 39,
     "score": 76,
     "peak": 2,
     "longest": 1,
-    "trace": "010102101"
+    "trace": "010102101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 45,
     "score": 76,
     "peak": 2,
     "longest": 1,
-    "trace": "010102101"
+    "trace": "010102101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 37,
     "score": 79,
     "peak": 2,
     "longest": 1,
-    "trace": "01010210101"
+    "trace": "01010210101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 62,
     "score": 79,
     "peak": 2,
     "longest": 1,
-    "trace": "02101"
+    "trace": "02101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 11,
     "score": 81,
     "peak": 2,
     "longest": 2,
-    "trace": "02210101"
+    "trace": "02210101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 55,
     "score": 82,
     "peak": 2,
     "longest": 1,
-    "trace": "010210101"
+    "trace": "010210101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 74,
     "score": 87,
     "peak": 2,
     "longest": 1,
-    "trace": "0102101"
+    "trace": "0102101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 78,
     "score": 87,
     "peak": 2,
     "longest": 1,
-    "trace": "0102101"
+    "trace": "0102101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 73,
     "score": 88,
     "peak": 2,
     "longest": 1,
-    "trace": "01010210101"
+    "trace": "01010210101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 80,
     "score": 90,
     "peak": 2,
     "longest": 1,
-    "trace": "01021010101"
+    "trace": "01021010101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 68,
     "score": 92,
     "peak": 2,
     "longest": 1,
-    "trace": "01010102101"
+    "trace": "01010102101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 90,
     "score": 92,
     "peak": 2,
     "longest": 1,
-    "trace": "0102101"
+    "trace": "0102101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 98,
     "score": 92,
     "peak": 2,
     "longest": 1,
-    "trace": "0101021"
+    "trace": "0101021",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 25,
     "score": 93,
     "peak": 3,
     "longest": 1,
-    "trace": "0102131"
+    "trace": "0102131",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 48,
     "score": 95,
     "peak": 2,
     "longest": 2,
-    "trace": "10102210101"
+    "trace": "10102210101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 99,
     "score": 95,
     "peak": 2,
     "longest": 1,
-    "trace": "01010102101"
+    "trace": "01010102101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 94,
     "score": 96,
     "peak": 2,
     "longest": 1,
-    "trace": "010102101"
+    "trace": "010102101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 14,
     "score": 97,
     "peak": 3,
     "longest": 2,
-    "trace": "01023101"
+    "trace": "01023101",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 83,
     "score": 97,
     "peak": 2,
     "longest": 1,
-    "trace": "0102102101010101"
+    "trace": "0102102101010101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 47,
     "score": 98,
     "peak": 3,
     "longest": 1,
-    "trace": "0102131"
+    "trace": "0102131",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 43,
     "score": 99,
     "peak": 3,
     "longest": 1,
-    "trace": "0102101031"
+    "trace": "0102101031",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 38,
     "score": 100,
     "peak": 3,
     "longest": 1,
-    "trace": "010102101031"
+    "trace": "010102101031",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 35,
     "score": 105,
     "peak": 3,
     "longest": 2,
-    "trace": "01023101"
+    "trace": "01023101",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 27,
     "score": 106,
     "peak": 3,
     "longest": 2,
-    "trace": "1010102310101"
+    "trace": "1010102310101",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 22,
     "score": 107,
     "peak": 3,
     "longest": 2,
-    "trace": "0101010231"
+    "trace": "0101010231",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 23,
     "score": 108,
     "peak": 3,
     "longest": 2,
-    "trace": "010210231"
+    "trace": "010210231",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 41,
     "score": 111,
     "peak": 3,
     "longest": 2,
-    "trace": "01010231"
+    "trace": "01010231",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 49,
     "score": 112,
     "peak": 3,
     "longest": 2,
-    "trace": "101010231"
+    "trace": "101010231",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 50,
     "score": 112,
     "peak": 3,
     "longest": 2,
-    "trace": "0101010231"
+    "trace": "0101010231",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 19,
     "score": 113,
     "peak": 3,
     "longest": 3,
-    "trace": "10223101"
+    "trace": "10223101",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 77,
     "score": 114,
     "peak": 3,
     "longest": 1,
-    "trace": "01010101021031"
+    "trace": "01010101021031",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 64,
     "score": 116,
     "peak": 3,
     "longest": 2,
-    "trace": "01010231"
+    "trace": "01010231",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 33,
     "score": 119,
     "peak": 3,
     "longest": 3,
-    "trace": "10223101"
+    "trace": "10223101",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 96,
     "score": 119,
     "peak": 3,
     "longest": 1,
-    "trace": "01010102131"
+    "trace": "01010102131",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 82,
     "score": 120,
     "peak": 3,
     "longest": 2,
-    "trace": "010231010101"
+    "trace": "010231010101",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 81,
     "score": 122,
     "peak": 2,
     "longest": 2,
-    "trace": "0210101022102101"
+    "trace": "0210101022102101",
+    "needs": [
+      "lock"
+    ]
   },
   {
     "id": 69,
     "score": 123,
     "peak": 3,
     "longest": 2,
-    "trace": "01022103101"
+    "trace": "01022103101",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 60,
     "score": 126,
     "peak": 3,
     "longest": 2,
-    "trace": "010102101010231"
+    "trace": "010102101010231",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 57,
     "score": 127,
     "peak": 3,
     "longest": 3,
-    "trace": "0102231010101"
+    "trace": "0102231010101",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 92,
     "score": 128,
     "peak": 3,
     "longest": 2,
-    "trace": "0101010231"
+    "trace": "0101010231",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 32,
     "score": 131,
     "peak": 3,
     "longest": 4,
-    "trace": "2223101010101"
+    "trace": "2223101010101",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 67,
     "score": 140,
     "peak": 3,
     "longest": 4,
-    "trace": "10222310101"
+    "trace": "10222310101",
+    "needs": [
+      "lock",
+      "common"
+    ]
   },
   {
     "id": 65,
     "score": 185,
     "peak": 4,
     "longest": 5,
-    "trace": "010223341010101"
+    "trace": "010223341010101",
+    "needs": [
+      "lock",
+      "common",
+      "pair"
+    ]
+  },
+  {
+    "id": 100,
+    "score": 138,
+    "peak": 3,
+    "longest": 3,
+    "trace": "23310102310101",
+    "needs": [
+      "lock",
+      "common"
+    ]
+  },
+  {
+    "id": 101,
+    "score": 148,
+    "peak": 3,
+    "longest": 4,
+    "trace": "210323310101",
+    "needs": [
+      "lock",
+      "common"
+    ]
+  },
+  {
+    "id": 102,
+    "score": 153,
+    "peak": 3,
+    "longest": 2,
+    "trace": "21032101023103101",
+    "needs": [
+      "lock",
+      "common"
+    ]
+  },
+  {
+    "id": 103,
+    "score": 167,
+    "peak": 3,
+    "longest": 4,
+    "trace": "3223102310101010101",
+    "needs": [
+      "common",
+      "lock"
+    ]
+  },
+  {
+    "id": 104,
+    "score": 167,
+    "peak": 3,
+    "longest": 3,
+    "trace": "231023101022310101",
+    "needs": [
+      "lock",
+      "common"
+    ]
+  },
+  {
+    "id": 105,
+    "score": 170,
+    "peak": 3,
+    "longest": 3,
+    "trace": "21032101032310101",
+    "needs": [
+      "lock",
+      "common"
+    ]
+  },
+  {
+    "id": 106,
+    "score": 171,
+    "peak": 3,
+    "longest": 5,
+    "trace": "232321010101031",
+    "needs": [
+      "lock",
+      "common"
+    ]
+  },
+  {
+    "id": 107,
+    "score": 173,
+    "peak": 3,
+    "longest": 3,
+    "trace": "2210323101010102310101",
+    "needs": [
+      "lock",
+      "common"
+    ]
+  },
+  {
+    "id": 108,
+    "score": 175,
+    "peak": 3,
+    "longest": 6,
+    "trace": "23332210101",
+    "needs": [
+      "lock",
+      "common"
+    ]
+  },
+  {
+    "id": 109,
+    "score": 175,
+    "peak": 3,
+    "longest": 4,
+    "trace": "22231010331010101",
+    "needs": [
+      "lock",
+      "common"
+    ]
+  },
+  {
+    "id": 110,
+    "score": 176,
+    "peak": 3,
+    "longest": 4,
+    "trace": "3232102210321010101",
+    "needs": [
+      "common",
+      "lock"
+    ]
+  },
+  {
+    "id": 111,
+    "score": 178,
+    "peak": 3,
+    "longest": 3,
+    "trace": "3101010101010223101231",
+    "needs": [
+      "common",
+      "lock"
+    ]
+  },
+  {
+    "id": 112,
+    "score": 179,
+    "peak": 3,
+    "longest": 4,
+    "trace": "222310310232101010101",
+    "needs": [
+      "lock",
+      "common"
+    ]
+  },
+  {
+    "id": 113,
+    "score": 183,
+    "peak": 3,
+    "longest": 6,
+    "trace": "2333321010101",
+    "needs": [
+      "lock",
+      "common"
+    ]
+  },
+  {
+    "id": 114,
+    "score": 190,
+    "peak": 3,
+    "longest": 5,
+    "trace": "22223102310210101031",
+    "needs": [
+      "lock",
+      "common"
+    ]
+  },
+  {
+    "id": 115,
+    "score": 205,
+    "peak": 3,
+    "longest": 5,
+    "trace": "32232101010102101022103101",
+    "needs": [
+      "common",
+      "lock"
+    ]
+  },
+  {
+    "id": 116,
+    "score": 210,
+    "peak": 3,
+    "longest": 6,
+    "trace": "2233231023310101010101",
+    "needs": [
+      "lock",
+      "common"
+    ]
+  },
+  {
+    "id": 117,
+    "score": 217,
+    "peak": 3,
+    "longest": 7,
+    "trace": "22102333322101010101",
+    "needs": [
+      "lock",
+      "common"
+    ]
+  },
+  {
+    "id": 118,
+    "score": 220,
+    "peak": 3,
+    "longest": 6,
+    "trace": "22322310102101010223101",
+    "needs": [
+      "lock",
+      "common"
+    ]
+  },
+  {
+    "id": 119,
+    "score": 229,
+    "peak": 3,
+    "longest": 9,
+    "trace": "232223232101010101",
+    "needs": [
+      "lock",
+      "common"
+    ]
+  },
+  {
+    "id": 120,
+    "score": 168,
+    "peak": 4,
+    "longest": 3,
+    "trace": "234104101010101",
+    "needs": [
+      "lock",
+      "common",
+      "pair"
+    ]
+  },
+  {
+    "id": 121,
+    "score": 181,
+    "peak": 4,
+    "longest": 4,
+    "trace": "34102234101",
+    "needs": [
+      "common",
+      "pair",
+      "lock"
+    ]
+  },
+  {
+    "id": 122,
+    "score": 194,
+    "peak": 4,
+    "longest": 5,
+    "trace": "334341010101",
+    "needs": [
+      "common",
+      "pair"
+    ]
+  },
+  {
+    "id": 123,
+    "score": 202,
+    "peak": 4,
+    "longest": 6,
+    "trace": "2342341010101",
+    "needs": [
+      "lock",
+      "common",
+      "pair"
+    ]
+  },
+  {
+    "id": 124,
+    "score": 203,
+    "peak": 4,
+    "longest": 4,
+    "trace": "210234210103410101",
+    "needs": [
+      "lock",
+      "common",
+      "pair"
+    ]
+  },
+  {
+    "id": 125,
+    "score": 207,
+    "peak": 4,
+    "longest": 3,
+    "trace": "34103421021010231",
+    "needs": [
+      "common",
+      "pair",
+      "lock"
+    ]
+  },
+  {
+    "id": 126,
+    "score": 224,
+    "peak": 4,
+    "longest": 7,
+    "trace": "234234310101",
+    "needs": [
+      "lock",
+      "common",
+      "pair"
+    ]
+  },
+  {
+    "id": 127,
+    "score": 224,
+    "peak": 4,
+    "longest": 7,
+    "trace": "234223410101010101",
+    "needs": [
+      "lock",
+      "common",
+      "pair"
+    ]
+  },
+  {
+    "id": 128,
+    "score": 229,
+    "peak": 4,
+    "longest": 5,
+    "trace": "322341023410101010101",
+    "needs": [
+      "common",
+      "lock",
+      "pair"
+    ]
+  },
+  {
+    "id": 129,
+    "score": 238,
+    "peak": 4,
+    "longest": 8,
+    "trace": "334222341010101",
+    "needs": [
+      "common",
+      "pair",
+      "lock"
+    ]
+  },
+  {
+    "id": 130,
+    "score": 242,
+    "peak": 4,
+    "longest": 5,
+    "trace": "223341022231041010101",
+    "needs": [
+      "lock",
+      "common",
+      "pair"
+    ]
+  },
+  {
+    "id": 131,
+    "score": 243,
+    "peak": 4,
+    "longest": 7,
+    "trace": "22342341041010101010101",
+    "needs": [
+      "lock",
+      "common",
+      "pair"
+    ]
+  },
+  {
+    "id": 132,
+    "score": 249,
+    "peak": 4,
+    "longest": 5,
+    "trace": "3410223341010101010231",
+    "needs": [
+      "common",
+      "pair",
+      "lock"
+    ]
+  },
+  {
+    "id": 133,
+    "score": 253,
+    "peak": 4,
+    "longest": 7,
+    "trace": "232333410341010101",
+    "needs": [
+      "lock",
+      "common",
+      "pair"
+    ]
+  },
+  {
+    "id": 134,
+    "score": 259,
+    "peak": 4,
+    "longest": 7,
+    "trace": "334233410102410101",
+    "needs": [
+      "common",
+      "pair",
+      "lock"
+    ]
+  },
+  {
+    "id": 135,
+    "score": 264,
+    "peak": 4,
+    "longest": 9,
+    "trace": "33342342310101",
+    "needs": [
+      "common",
+      "pair",
+      "lock"
+    ]
+  },
+  {
+    "id": 136,
+    "score": 265,
+    "peak": 4,
+    "longest": 9,
+    "trace": "2333423341010101",
+    "needs": [
+      "lock",
+      "common",
+      "pair"
+    ]
+  },
+  {
+    "id": 137,
+    "score": 271,
+    "peak": 4,
+    "longest": 9,
+    "trace": "23334234210310101",
+    "needs": [
+      "lock",
+      "common",
+      "pair"
+    ]
+  },
+  {
+    "id": 138,
+    "score": 278,
+    "peak": 4,
+    "longest": 6,
+    "trace": "3343341023103410101010101",
+    "needs": [
+      "common",
+      "pair",
+      "lock"
+    ]
+  },
+  {
+    "id": 139,
+    "score": 299,
+    "peak": 4,
+    "longest": 10,
+    "trace": "3234222334101010310101",
+    "needs": [
+      "common",
+      "lock",
+      "pair"
+    ]
+  },
+  {
+    "id": 140,
+    "score": 173,
+    "peak": 5,
+    "longest": 3,
+    "trace": "33510210101",
+    "needs": [
+      "common",
+      "triple",
+      "band",
+      "lock"
+    ]
+  },
+  {
+    "id": 141,
+    "score": 173,
+    "peak": 5,
+    "longest": 2,
+    "trace": "35101010103101",
+    "needs": [
+      "common",
+      "band",
+      "triple"
+    ]
+  },
+  {
+    "id": 142,
+    "score": 176,
+    "peak": 5,
+    "longest": 2,
+    "trace": "35101010101023101",
+    "needs": [
+      "common",
+      "triple",
+      "band",
+      "lock"
+    ]
+  },
+  {
+    "id": 143,
+    "score": 195,
+    "peak": 5,
+    "longest": 5,
+    "trace": "3352310101",
+    "needs": [
+      "common",
+      "triple",
+      "lock"
+    ]
+  },
+  {
+    "id": 144,
+    "score": 197,
+    "peak": 5,
+    "longest": 5,
+    "trace": "35232101010101",
+    "needs": [
+      "common",
+      "triple",
+      "band",
+      "lock"
+    ]
+  },
+  {
+    "id": 145,
+    "score": 203,
+    "peak": 5,
+    "longest": 3,
+    "trace": "23210345101010101",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "triple",
+      "band"
+    ]
+  },
+  {
+    "id": 146,
+    "score": 214,
+    "peak": 5,
+    "longest": 4,
+    "trace": "33451023101010101",
+    "needs": [
+      "common",
+      "pair",
+      "band",
+      "triple",
+      "lock"
+    ]
+  },
+  {
+    "id": 147,
+    "score": 221,
+    "peak": 5,
+    "longest": 5,
+    "trace": "3343510102101",
+    "needs": [
+      "common",
+      "pair",
+      "triple",
+      "band",
+      "lock"
+    ]
+  },
+  {
+    "id": 148,
+    "score": 223,
+    "peak": 5,
+    "longest": 5,
+    "trace": "2353410210101",
+    "needs": [
+      "lock",
+      "common",
+      "triple",
+      "band",
+      "pair"
+    ]
+  },
+  {
+    "id": 149,
+    "score": 228,
+    "peak": 5,
+    "longest": 5,
+    "trace": "33335102310101",
+    "needs": [
+      "common",
+      "triple",
+      "band",
+      "lock"
+    ]
+  },
+  {
+    "id": 150,
+    "score": 231,
+    "peak": 5,
+    "longest": 5,
+    "trace": "34235102310210101",
+    "needs": [
+      "common",
+      "pair",
+      "lock",
+      "band",
+      "triple"
+    ]
+  },
+  {
+    "id": 151,
+    "score": 232,
+    "peak": 5,
+    "longest": 5,
+    "trace": "233421035101010101",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "triple"
+    ]
+  },
+  {
+    "id": 152,
+    "score": 247,
+    "peak": 5,
+    "longest": 7,
+    "trace": "2334235101010101",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "triple"
+    ]
+  },
+  {
+    "id": 153,
+    "score": 248,
+    "peak": 5,
+    "longest": 7,
+    "trace": "3334235101010101",
+    "needs": [
+      "common",
+      "pair",
+      "lock",
+      "triple"
+    ]
+  },
+  {
+    "id": 154,
+    "score": 260,
+    "peak": 5,
+    "longest": 8,
+    "trace": "234252321010131",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "triple"
+    ]
+  },
+  {
+    "id": 155,
+    "score": 263,
+    "peak": 5,
+    "longest": 7,
+    "trace": "33423351031010101",
+    "needs": [
+      "common",
+      "pair",
+      "lock",
+      "triple"
+    ]
+  },
+  {
+    "id": 156,
+    "score": 290,
+    "peak": 5,
+    "longest": 9,
+    "trace": "3423353241010101",
+    "needs": [
+      "common",
+      "pair",
+      "lock",
+      "triple",
+      "band"
+    ]
+  },
+  {
+    "id": 157,
+    "score": 290,
+    "peak": 5,
+    "longest": 9,
+    "trace": "2233422351010101010101",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "triple",
+      "band"
+    ]
+  },
+  {
+    "id": 158,
+    "score": 298,
+    "peak": 5,
+    "longest": 9,
+    "trace": "223342335101010101",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "band",
+      "triple"
+    ]
+  },
+  {
+    "id": 159,
+    "score": 306,
+    "peak": 5,
+    "longest": 9,
+    "trace": "21035323234210101031",
+    "needs": [
+      "lock",
+      "common",
+      "triple",
+      "pair"
+    ]
+  },
+  {
+    "id": 160,
+    "score": 264,
+    "peak": 6,
+    "longest": 5,
+    "trace": "23346102610101",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 161,
+    "score": 281,
+    "peak": 6,
+    "longest": 5,
+    "trace": "23231036246101",
+    "needs": [
+      "lock",
+      "common",
+      "squeeze",
+      "pair"
+    ]
+  },
+  {
+    "id": 162,
+    "score": 286,
+    "peak": 6,
+    "longest": 5,
+    "trace": "32234103610102610101",
+    "needs": [
+      "common",
+      "lock",
+      "pair",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 163,
+    "score": 293,
+    "peak": 6,
+    "longest": 8,
+    "trace": "232336261010101",
+    "needs": [
+      "lock",
+      "common",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 164,
+    "score": 306,
+    "peak": 6,
+    "longest": 7,
+    "trace": "2234643101036101",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 165,
+    "score": 307,
+    "peak": 6,
+    "longest": 4,
+    "trace": "334103410102101023661",
+    "needs": [
+      "common",
+      "pair",
+      "lock",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 166,
+    "score": 309,
+    "peak": 6,
+    "longest": 6,
+    "trace": "22101032343610610101",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 167,
+    "score": 310,
+    "peak": 6,
+    "longest": 8,
+    "trace": "222333461061010101",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 168,
+    "score": 315,
+    "peak": 6,
+    "longest": 7,
+    "trace": "23423221026361010101",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 169,
+    "score": 319,
+    "peak": 6,
+    "longest": 8,
+    "trace": "343346631010101",
+    "needs": [
+      "common",
+      "pair",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 170,
+    "score": 319,
+    "peak": 6,
+    "longest": 9,
+    "trace": "342336262101010101",
+    "needs": [
+      "common",
+      "pair",
+      "lock",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 171,
+    "score": 336,
+    "peak": 6,
+    "longest": 10,
+    "trace": "23422363361010101",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 172,
+    "score": 336,
+    "peak": 6,
+    "longest": 6,
+    "trace": "34101021023636610101010101",
+    "needs": [
+      "common",
+      "pair",
+      "lock",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 173,
+    "score": 339,
+    "peak": 6,
+    "longest": 7,
+    "trace": "23342231010366101010310101",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 174,
+    "score": 341,
+    "peak": 6,
+    "longest": 7,
+    "trace": "3222210310102436236101",
+    "needs": [
+      "common",
+      "lock",
+      "pair",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 175,
+    "score": 345,
+    "peak": 6,
+    "longest": 9,
+    "trace": "23234223210661010101",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 176,
+    "score": 377,
+    "peak": 6,
+    "longest": 10,
+    "trace": "2323422223101023661010101",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 177,
+    "score": 378,
+    "peak": 6,
+    "longest": 8,
+    "trace": "2324236310436223101010101",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 178,
+    "score": 390,
+    "peak": 6,
+    "longest": 8,
+    "trace": "222103466632610101010101",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 179,
+    "score": 391,
+    "peak": 6,
+    "longest": 12,
+    "trace": "2323434222361010106101",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 180,
+    "score": 319,
+    "peak": 6,
+    "longest": 4,
+    "trace": "21033451010236101026101",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "band",
+      "triple",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 181,
+    "score": 332,
+    "peak": 6,
+    "longest": 7,
+    "trace": "234433510661010101",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "triple",
+      "band",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 182,
+    "score": 339,
+    "peak": 6,
+    "longest": 9,
+    "trace": "23353636410101",
+    "needs": [
+      "lock",
+      "common",
+      "triple",
+      "squeeze",
+      "pair"
+    ]
+  },
+  {
+    "id": 183,
+    "score": 358,
+    "peak": 6,
+    "longest": 8,
+    "trace": "3343523610103621010101",
+    "needs": [
+      "common",
+      "pair",
+      "band",
+      "triple",
+      "lock",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 184,
+    "score": 366,
+    "peak": 6,
+    "longest": 9,
+    "trace": "33423665610101",
+    "needs": [
+      "common",
+      "pair",
+      "lock",
+      "squeeze",
+      "triple"
+    ]
+  },
+  {
+    "id": 185,
+    "score": 366,
+    "peak": 6,
+    "longest": 9,
+    "trace": "334563466101010101",
+    "needs": [
+      "common",
+      "pair",
+      "triple",
+      "band",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 186,
+    "score": 378,
+    "peak": 6,
+    "longest": 10,
+    "trace": "2353323634101026101",
+    "needs": [
+      "lock",
+      "common",
+      "band",
+      "triple",
+      "squeeze",
+      "pair"
+    ]
+  },
+  {
+    "id": 187,
+    "score": 379,
+    "peak": 6,
+    "longest": 8,
+    "trace": "3342510233623261010101",
+    "needs": [
+      "common",
+      "pair",
+      "lock",
+      "band",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 188,
+    "score": 384,
+    "peak": 6,
+    "longest": 8,
+    "trace": "3434232510103624610101",
+    "needs": [
+      "common",
+      "pair",
+      "lock",
+      "triple",
+      "band",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 189,
+    "score": 389,
+    "peak": 6,
+    "longest": 10,
+    "trace": "334235236616101",
+    "needs": [
+      "common",
+      "pair",
+      "lock",
+      "triple",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 190,
+    "score": 399,
+    "peak": 6,
+    "longest": 12,
+    "trace": "3453622342361010101",
+    "needs": [
+      "common",
+      "pair",
+      "band",
+      "squeeze",
+      "lock"
+    ]
+  },
+  {
+    "id": 191,
+    "score": 402,
+    "peak": 6,
+    "longest": 12,
+    "trace": "2333536233461010101",
+    "needs": [
+      "lock",
+      "common",
+      "triple",
+      "squeeze",
+      "pair"
+    ]
+  },
+  {
+    "id": 192,
+    "score": 410,
+    "peak": 6,
+    "longest": 12,
+    "trace": "23234566232210101031",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "band",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 193,
+    "score": 419,
+    "peak": 6,
+    "longest": 11,
+    "trace": "34232353636102323101010101",
+    "needs": [
+      "common",
+      "pair",
+      "lock",
+      "triple",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 194,
+    "score": 423,
+    "peak": 6,
+    "longest": 8,
+    "trace": "3433433510102364103610101",
+    "needs": [
+      "common",
+      "pair",
+      "band",
+      "triple",
+      "lock",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 195,
+    "score": 429,
+    "peak": 6,
+    "longest": 12,
+    "trace": "33452336232410101036101",
+    "needs": [
+      "common",
+      "pair",
+      "band",
+      "lock",
+      "squeeze"
+    ]
+  },
+  {
+    "id": 196,
+    "score": 436,
+    "peak": 6,
+    "longest": 14,
+    "trace": "2334623352323610101",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "squeeze",
+      "triple"
+    ]
+  },
+  {
+    "id": 197,
+    "score": 444,
+    "peak": 6,
+    "longest": 9,
+    "trace": "23221033351036623246210101",
+    "needs": [
+      "lock",
+      "common",
+      "band",
+      "squeeze",
+      "pair"
+    ]
+  },
+  {
+    "id": 198,
+    "score": 458,
+    "peak": 6,
+    "longest": 14,
+    "trace": "335336223633421010101",
+    "needs": [
+      "common",
+      "triple",
+      "squeeze",
+      "lock",
+      "pair"
+    ]
+  },
+  {
+    "id": 199,
+    "score": 510,
+    "peak": 6,
+    "longest": 14,
+    "trace": "2343435366562310101031",
+    "needs": [
+      "lock",
+      "common",
+      "pair",
+      "triple",
+      "squeeze",
+      "band"
+    ]
   }
 ]
