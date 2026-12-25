@@ -1,10 +1,10 @@
 // The quilt: a flat canvas on which every patch, flower and cat is a picture
-// from art/board.py and art/cats.py. Only squares that change are painted.
+// from the kit. Only squares that change are painted.
 import {ink} from './marks.js'
-import {run} from './clock.js'
-import {reduce} from './motion.js'
-import atlas from './art/quilt.json'
-import {version} from './sprites.js'
+import {run} from 'pawkit/clock.js'
+import {reduce} from 'pawkit/motion.js'
+import atlas from 'pawkit/quilt.json'
+import {base} from 'pawkit/base.js'
 
 export const colors=[0xff9388,0x7bdbb2,0xffda65,0x82c9ff,0xc5a0ff,0xffabe2,0xb7df59,0xffa450,0x8093ef,0x5edbe2,0xe5c5a7]
 const pi=Math.PI,css=color=>'#'+color.toString(16).padStart(6,'0')
@@ -19,7 +19,7 @@ const upright=n=>n===8||n===9||n===11
 const freedom={5:.56,6:1.2,7:1.2,8:.36,9:.36,10:1,11:.36}
 
 const sheet=new Image()
-sheet.src='art/quilt.webp'+version
+sheet.src=base+'quilt.webp'
 let ready=false
 const loaded=sheet.decode().then(()=>{ready=true},()=>{})
 

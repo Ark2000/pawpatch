@@ -1,18 +1,19 @@
-import {theme} from './themes.js'
-import {musicControl} from './music.js'
+import {travel,placeName} from 'pawkit/places.js'
+import {musicControl} from 'pawkit/music.js'
 import {choose,guide,technique} from './coach.js'
 import ratings from './difficulty.json'
 import {complete,blooming,groups} from './completion.js'
 import {marks,ink,analyze} from './marks.js'
-import {sound} from './sound.js'
-import {makeFx} from './fx.js'
+import {sound} from 'pawkit/sound.js'
+import {makeFx} from 'pawkit/fx.js'
 import {makeThread} from './thread.js'
-import {makeGarden} from './garden.js'
-import {nameOf,say,sayGroup} from './words.js'
+import {makeGarden} from 'pawkit/garden.js'
+import {nameOf} from 'pawkit/names.js'
+import {say,sayGroup} from './words.js'
 import {due} from './tutor.js'
 import puzzles from './levels.json'
 import {makeBoard,colors} from './render.js'
-import {reduce,calm} from './motion.js'
+import {reduce,calm} from 'pawkit/motion.js'
 const $=q=>document.querySelector(q),root=$('#board'),board=makeBoard(root)
 const section=$('section'),modal=$('dialog'),key='pawpatch.v1'
 const fx=makeFx($('#fx'),$('.shell')),thread=makeThread($('#thread')),garden=makeGarden($('#garden'))
@@ -165,7 +166,8 @@ function enter(i,replay=false,first=false){
 }
 function labels(){
   dismiss()
-  theme(n,t);fx.theme(n);audio.theme(n)
+  $('#theme').textContent=placeName(n,t)+' · '+n+'×'+n
+  travel(n);fx.theme(n);audio.theme(n)
   $('#mixer').title=$('#mixer').ariaLabel=t('声音与动画','Sound and motion')
   $('#bgmLabel').textContent=t('背景音乐','Music')
   $('#sfxLabel').textContent=t('音效','Sound effects')
